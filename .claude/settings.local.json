@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:www.mak.ac.ug)",
+      "WebFetch(domain:myportal.mak.ac.ug)",
+      "WebFetch(domain:academics.mak.ac.ug)",
+      "WebFetch(domain:news.mak.ac.ug)"
+    ]
+  }
+}
