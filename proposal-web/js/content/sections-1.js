@@ -1,0 +1,71 @@
+export const sectionGroupOne = [
+  {
+    id: "summary",
+    number: "1",
+    title: "Executive Summary",
+    paragraphs: [
+      "Mulago School of Nursing and Midwifery currently relies on several manual processes in the management of student academic services. Students often need to physically visit offices to check marks, follow up on academic records, and seek administrative clearance. In addition, transcripts are prepared manually using Adobe InDesign rather than being generated from a centralized academic records system. These practices create delays, congestion at service points, avoidable errors, and limited traceability in the handling of sensitive academic records.",
+      "This proposal presents the case for implementing an Integrated Student Academic Records and Self-Service Portal for Mulago School of Nursing and Midwifery. The proposed system will provide a centralized platform for managing student records, academic periods, curriculum, registration, course attempts, marks, results, finance status, transcript workflows, and institutional reporting. It will also provide students with secure online access to key services such as viewing results, checking fee status, monitoring registration status, and requesting official academic documents.",
+      "The proposed system is intended to address the school's immediate operational challenges while establishing a stronger institutional foundation for record accuracy, service delivery, accountability, and future growth. By shifting from office-based and document-heavy processes to a structured digital platform, the school will reduce unnecessary queues, improve turnaround time for academic services, and strengthen control over the generation and release of official records.",
+      "The proposal recommends a phased implementation approach. The first priority should be to establish the academic and administrative source records that the institution can trust. This includes student identity, programme and semester setup, curriculum structure, registration, course attempts, assessment, results, and finance records. Student-facing outputs such as result access and transcript generation should then be built on top of these verified records rather than treated as isolated features.",
+      "Once implemented, the system is expected to improve student experience, reduce administrative burden, support more reliable transcript issuance, enhance transparency in marks and results management, and provide management with better operational visibility. The proposal therefore recommends that Mulago School of Nursing and Midwifery adopt the system in a controlled phased rollout, beginning with core academic records and expanding into self-service, finance, and official reporting functions."
+    ]
+  },
+  {
+    id: "background",
+    number: "2",
+    title: "Background",
+    note: "Suggested visual: Image 1 and Image 2 in the appendix.",
+    paragraphs: [
+      "Mulago School of Nursing and Midwifery operates in a context where academic administration depends heavily on manual processes and office-based service delivery. Students commonly need to present themselves physically at school offices to check marks, seek updates on academic records, and follow up on administrative matters. Official academic documents such as transcripts are also prepared manually outside a centralized academic records workflow. This creates pressure on staff, slows down service delivery, and increases the likelihood of inconsistency between source records and issued outputs.",
+      "For a health training institution in Uganda, the reliability of academic records is not a minor administrative concern. Student identity, programme enrollment, semester registration, marks, results, and official academic documents must be handled in a way that is timely, accurate, and defensible. Where such processes remain manual, institutions often struggle with fragmented data, repeated verification work, difficulty tracing changes, and delays in generating trusted outputs for students and management.",
+      "The implementation planning for this project makes it clear that a strong academic system should not begin with transcript design or reporting alone. It should begin with controlled academic identity, curriculum, registration, assessment, results, and finance records, then build official outputs on top of those source records (Implementation Roadmap, 2026). This is important in the Mulago context because current pain points such as students lining up to view marks and staff manually preparing transcripts are symptoms of a wider records-management gap rather than isolated document-production problems.",
+      "The project documentation also shows that reporting and transcript generation are high-risk areas when they are not anchored to authoritative upstream records. If transcripts are produced outside the core academic record system, the institution risks inconsistent outputs, weak auditability, and document versions that do not clearly trace back to approved marks and results (Phase 8: Reporting and Transcript, 2026). In the same way, marks and results require stricter control because errors in this area directly affect transcript accuracy, progression decisions, and institutional confidence in the platform (Phase 5: Assessment and Results, 2026).",
+      "Within this background, Mulago School of Nursing and Midwifery requires more than a simple student portal. It requires a structured institutional system that can centralize student records, support role-based access for staff and students, preserve audit trails, and generate official outputs from verified source data. A self-service portal is therefore one part of the solution, but the deeper need is a trusted academic records and service-delivery platform that can support current operations and future institutional growth."
+    ],
+    references: [
+      "Implementation Roadmap. (2026). In `implementation/implementation roadmap.md`.",
+      "Phase 5: Assessment and Results. (2026). In `implementation/phase-5 assessment and results.md`.",
+      "Phase 8: Reporting and Transcript. (2026). In `implementation/phase-8 reporting and transcript.md`."
+    ]
+  },
+  {
+    id: "problem",
+    number: "3",
+    title: "Problem Statement",
+    note: "Suggested visual: Image 2 and Image 3 in the appendix.",
+    paragraphs: [
+      "Mulago School of Nursing and Midwifery currently manages important academic services through manual, fragmented, and office-dependent processes. Students often have to line up physically to view marks, follow up results, and seek updates on academic records. At the same time, official documents such as transcripts are prepared manually outside a controlled academic records system. This means that some of the school's most sensitive academic outputs are handled through processes that are slow, labour-intensive, and difficult to audit.",
+      "The core problem is not only the absence of a student portal. The deeper problem is the absence of a centralized and trusted institutional system that can manage academic records from source to output. Where marks, results, finance status, and transcript workflows are not connected through a single governed platform, the school faces delays in service delivery, repeated manual verification, inconsistent records, and weak traceability of changes and approvals.",
+      "This is a serious institutional issue because marks and results are high-trust records. Errors in this area affect transcript accuracy, progression decisions, graduation decisions, and confidence in the platform itself. In the same way, transcript generation is not supposed to function as an isolated document exercise. It must be derived from authoritative source records and governed through explicit issuance controls. Where transcripts are manually prepared outside system-controlled academic data, the school is exposed to inconsistency, rework, and weak reproducibility.",
+      "The current arrangement also limits institutional efficiency. Administrative offices must spend time handling routine student inquiries that should be available through self-service access. Staff effort is consumed by repetitive checking, document preparation, and manual follow-up instead of controlled review and approval. As student numbers grow, this model becomes harder to sustain and more prone to delays and disputes.",
+      "In addition, the absence of integrated finance and policy controls can make it difficult to apply service restrictions consistently. The implementation planning already recognizes that academic workflows may depend on financial position, including whether a student should be blocked before transcript release or other academic processes (Phase 6: Finance and Billing, 2026). Without a connected system, such controls may be applied inconsistently or too late.",
+      "The problem facing Mulago School of Nursing and Midwifery can therefore be stated as follows: the school lacks a centralized, auditable, and student-accessible academic records system capable of managing marks, results, finance status, and transcript workflows in a reliable and timely manner. This gap results in poor service delivery, office congestion, unnecessary manual work, weak control over official academic outputs, and avoidable risk to record accuracy and institutional accountability."
+    ],
+    references: [
+      "Phase 5: Assessment and Results. (2026). In `implementation/phase-5 assessment and results.md`.",
+      "Phase 6: Finance and Billing. (2026). In `implementation/phase-6 finance and billing.md`.",
+      "Phase 8: Reporting and Transcript. (2026). In `implementation/phase-8 reporting and transcript.md`."
+    ]
+  },
+  {
+    id: "justification",
+    number: "4",
+    title: "Justification",
+    paragraphs: [
+      "The proposed system is justified because Mulago School of Nursing and Midwifery currently depends on manual and fragmented processes to manage services that are institutionally sensitive and operationally important. Marks, results, finance status, and transcripts are not ordinary administrative items. They are high-trust records that affect progression, clearance, official documentation, and the credibility of the institution. A manual approach to these functions is increasingly difficult to defend where timeliness, traceability, and consistency are required.",
+      "The first justification is improved service delivery. Students should not have to queue physically to check marks, follow up on results, or seek basic academic information that can be made available securely through a self-service platform. The current model places unnecessary pressure on administrative offices and causes avoidable delays for students. A centralized system would shift routine access away from counters and into a controlled digital environment, allowing staff to focus on review, approval, and exception handling rather than repetitive inquiries.",
+      "The second justification is academic record integrity. The project planning documents state clearly that marks and results must be handled as a defensible academic outcome model with traceable source data, strong control over changes, and clear publication workflows (Phase 5: Assessment and Results, 2026). This is directly relevant to Mulago because transcript accuracy depends on the integrity of these upstream records. If marks and results are not well governed, transcript preparation becomes unreliable no matter how polished the final document looks.",
+      "The third justification is the need to replace manual transcript preparation with a governed institutional process. The planning documents emphasize that transcripts should be derived from authoritative academic records and should not become substitute sources of truth (Phase 8: Reporting and Transcript, 2026). Where transcripts are prepared manually outside the system, the institution is exposed to inconsistent versions, weak auditability, and difficulty reproducing or verifying issued documents. A digital transcript workflow will improve control over generation, approval, issuance, and reissue.",
+      "The fourth justification is operational control across departments. Academic records, finance status, and official outputs are linked in practice even when they are governed as separate domains. The system planning recognizes that financial position may affect registration clearance, exam eligibility, and transcript release, and that these decisions should be applied through policy logic rather than informal office practice (Phase 6: Finance and Billing, 2026). For Mulago, this means a centralized system will support more consistent enforcement of institutional rules and reduce dependence on manual checks between offices.",
+      "The fifth justification is scalability and institutional sustainability. As student numbers and administrative demands increase, manual systems become slower, more error-prone, and more dependent on individual staff effort. The project roadmap therefore recommends building a stable academic and administrative backbone first, then exposing trusted outputs such as transcripts and reports after the source records are reliable (Implementation Roadmap, 2026). This phased model is appropriate for Mulago because it allows the school to modernize in a controlled way without forcing every advanced function into the first release.",
+      "For these reasons, the proposed system is justified as an institutional investment in service efficiency, academic integrity, document control, administrative accountability, and future readiness. It is not merely a convenience project for online access. It is a necessary step toward establishing a reliable and auditable academic records environment for Mulago School of Nursing and Midwifery."
+    ],
+    references: [
+      "Implementation Roadmap. (2026). In `implementation/implementation roadmap.md`.",
+      "Phase 5: Assessment and Results. (2026). In `implementation/phase-5 assessment and results.md`.",
+      "Phase 6: Finance and Billing. (2026). In `implementation/phase-6 finance and billing.md`.",
+      "Phase 8: Reporting and Transcript. (2026). In `implementation/phase-8 reporting and transcript.md`."
+    ]
+  }
+];
