@@ -1,4 +1,4 @@
-import { assetFiles, assetUrl } from "./assets.js";
+import { appendixMockups, assetFiles, assetUrl, sectionFigures } from "./assets.js";
 import { proposal } from "./content.js";
 
 function element(tagName, attrs = {}, children = []) {
@@ -83,6 +83,26 @@ function referenceList(items = []) {
 function htmlSection(sectionData) {
   const wrapper = element("div", { className: "markdown-body", html: sectionData.html || "" });
   return wrapper;
+}
+
+function sectionFigure({ file, caption }) {
+  return element("figure", { className: "document-figure" }, [
+    element("img", {
+      src: assetUrl(file),
+      alt: caption,
+      loading: "lazy"
+    }),
+    element("figcaption", { text: caption })
+  ]);
+}
+
+function sectionFigureGroup(sectionId) {
+  const figures = sectionFigures[sectionId] || [];
+  if (!figures.length) {
+    return null;
+  }
+
+  return element("div", { className: "figure-group" }, figures.map(sectionFigure));
 }
 
 function imageFigure(slot, caption) {
@@ -223,7 +243,7 @@ function renderAppendix() {
 function renderImageGallerySection() {
   const gallery = element("div", { className: "gallery", id: "image-assets-gallery" });
 
-  assetFiles.slice(1).forEach((fileName, index) => {
+  appendixMockups.forEach((fileName, index) => {
     gallery.append(
       element("figure", {}, [
         element("img", {
@@ -241,10 +261,10 @@ function renderImageGallerySection() {
   return element("section", { className: "page", id: "image-assets" }, [
     element("div", { className: "section-heading" }, [
       element("p", { className: "section-kicker", text: "Assets" }),
-      element("h2", { text: "Image Assets" })
+      element("h2", { text: "Appendix: Interface Mockups" })
     ]),
     element("p", {
-      text: "The generated image files are shown here for quick review against the image placeholder briefs in the markdown appendix."
+      text: "These supporting interface mockups are retained in the appendix for review. Core proposal argument visuals are placed in the relevant sections."
     }),
     gallery
   ]);
@@ -304,7 +324,8 @@ export function renderMarkdownProposal(root, proposalData) {
         element("p", { className: "section-kicker", text: sectionMeta.number || section.number || "" }),
         element("h2", { text: sectionMeta.title || section.title || "" })
       ]),
-      htmlSection(section)
+      htmlSection(section),
+      sectionFigureGroup(section.id)
     ]);
     root.append(node);
   });

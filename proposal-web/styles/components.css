@@ -112,7 +112,8 @@ dd {
 
 .image-callout img,
 .image-wide img,
-.gallery img {
+.gallery img,
+.document-figure img {
   width: 100%;
   object-fit: cover;
   background: linear-gradient(135deg, rgba(15, 92, 95, 0.12), rgba(154, 107, 50, 0.1));
@@ -124,6 +125,32 @@ dd {
 
 .image-wide img {
   aspect-ratio: 16 / 8;
+}
+
+.figure-group {
+  display: grid;
+  gap: 18px;
+  margin-top: 24px;
+}
+
+.document-figure {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+
+.document-figure img {
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+
+.document-figure figcaption {
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.94rem;
+  font-weight: 600;
 }
 
 figcaption {
