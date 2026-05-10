@@ -1,0 +1,78 @@
+:root {
+  --ink: #18231f;
+  --muted: #66716c;
+  --paper: #fffdf7;
+  --paper-strong: #ffffff;
+  --line: #d8ded8;
+  --green: #0f5f4a;
+  --green-deep: #07382d;
+  --gold: #c99933;
+  --blue: #1c638c;
+  --wash: #eef4ef;
+  --danger: #9e3f38;
+  --shadow: 0 18px 50px rgb(24 35 31 / 14%);
+  --page-width: 8.27in;
+  --page-height: 11.69in;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 12% 8%, rgb(201 153 51 / 15%), transparent 30rem),
+    linear-gradient(135deg, #edf4ef 0%, #f8f4e8 45%, #e9f1f0 100%);
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.58;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+a {
+  color: var(--green);
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border: 1px solid var(--line);
+  padding: 0.55rem 0.65rem;
+  vertical-align: top;
+}
+
+th {
+  background: var(--wash);
+  color: var(--green-deep);
+  font-weight: 700;
+}
+
+p {
+  margin: 0 0 0.85rem;
+}
+
+ul,
+ol {
+  margin: 0 0 1rem 1.25rem;
+  padding: 0;
+}

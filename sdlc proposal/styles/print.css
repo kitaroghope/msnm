@@ -1,0 +1,129 @@
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    width: 210mm;
+    background: #fff;
+    font-size: 10.2pt;
+    line-height: 1.38;
+  }
+
+  .site-header {
+    display: none;
+  }
+
+  .proposal-shell {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .proposal-page {
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0;
+    padding: 12mm 14mm 11mm;
+    border: 0;
+    box-shadow: none;
+    page-break-after: always;
+  }
+
+  .proposal-page:last-child {
+    page-break-after: auto;
+  }
+
+  .figure-card,
+  .callout,
+  table,
+  .pricing-card {
+    break-inside: avoid;
+  }
+
+  .chapter-title {
+    margin-bottom: 4mm;
+    font-size: 19pt;
+    line-height: 1.08;
+  }
+
+  .section-title {
+    margin: 5mm 0 2mm;
+    font-size: 12pt;
+  }
+
+  .lead {
+    font-size: 10.8pt;
+  }
+
+  p {
+    margin-bottom: 3mm;
+  }
+
+  ul,
+  ol {
+    margin-bottom: 3mm;
+  }
+
+  th,
+  td {
+    padding: 2.2mm 2.5mm;
+  }
+
+  .figure-card {
+    margin: 4mm 0;
+    border-radius: 6px;
+  }
+
+  .figure-card img {
+    max-height: 72mm;
+  }
+
+  .grid-2,
+  .grid-3 {
+    gap: 4mm;
+  }
+
+  .grid-2 .figure-card img,
+  .grid-3 .figure-card img {
+    max-height: 46mm;
+  }
+
+  .figure-card figcaption {
+    padding: 2.2mm 3mm;
+    font-size: 8.5pt;
+  }
+
+  .pricing-grid {
+    gap: 4mm;
+    margin: 4mm 0;
+  }
+
+  .pricing-card,
+  .callout,
+  .meta-card {
+    padding: 4mm;
+    border-radius: 8px;
+  }
+
+  .price {
+    font-size: 13pt;
+  }
+
+  .reference-list li {
+    margin-bottom: 3mm;
+  }
+
+  .cover-page {
+    color: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
