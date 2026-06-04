@@ -19,7 +19,9 @@ The API will handle:
 
 ## Database Layer
 
-PostgreSQL will be used as the primary database. It is appropriate for institutional systems that require relational integrity, controlled transactions, reporting, and long-term data reliability.
+PostgreSQL will be used as the **production database** because it is appropriate for institutional systems that require relational integrity, controlled transactions, reporting, and long-term data reliability. PostgreSQL will be the deployment target for Mulago School of Nursing and Midwifery.
+
+The application, however, will be developed against a **database abstraction layer** so that development, testing, and smaller deployments can run on MySQL or SQLite without changing business logic. This is consistent with the project's implementation roadmap, which calls for UUID-only identifiers and a data-access strategy that does not lock the institution to a single database engine. The school's existing XAMPP/MySQL environment, regional hosting options, and any future migration to PostgreSQL are all supported.
 
 The database design will prioritize:
 
@@ -30,6 +32,8 @@ The database design will prioritize:
 5. reliable finance and clearance records
 6. transcript and reporting source data
 7. audit trail preservation
+8. schema migrations that are reviewable, repeatable, and reversible
+9. database-engine-agnostic query construction where possible
 
 ## User Interface Layer
 

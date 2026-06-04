@@ -114,7 +114,13 @@ export const proposalPages = [
       {
         heading: "PostgreSQL Database",
         body: [
-          "PostgreSQL is proposed because academic records require structured relational data, integrity constraints, indexing, transactions, and reporting capability. The official PostgreSQL documentation identifies PostgreSQL as an object-relational database system with a mature documentation base and active development (The PostgreSQL Global Development Group, 2026)."
+          "PostgreSQL is proposed as the production database because academic records require structured relational data, integrity constraints, indexing, transactions, and reporting capability. The official PostgreSQL documentation identifies PostgreSQL as an object-relational database system with a mature documentation base and active development (The PostgreSQL Global Development Group, 2026)."
+        ]
+      },
+      {
+        heading: "Database Portability",
+        body: [
+          "The application will be developed against a database abstraction layer so that development, testing, and smaller deployments can run on MySQL or SQLite without changing business logic. PostgreSQL remains the deployment target for Mulago School of Nursing and Midwifery, but the school's existing XAMPP/MySQL environment, regional hosting options, and any future migration path are all supported. This is consistent with the project's implementation roadmap, which calls for UUID-only identifiers and a data-access strategy that does not lock the institution to a single database engine."
         ]
       },
       {
@@ -309,6 +315,33 @@ export const proposalPages = [
             ["Deployment", "Production setup, training, handover, backup process, and support transition."]
           ]
         }
+      },
+      {
+        heading: "Project Team",
+        body: [
+          "The project will be delivered by a small, named team. The school's project sponsor will know the actual people doing the work, not just a generic team."
+        ],
+        table: {
+          headers: ["Role", "Responsibility", "Coverage"],
+          rows: [
+            ["Project Lead", "Overall delivery, milestone tracking, client communication, scope control", "Full project duration"],
+            ["Backend / API Engineer", "AdonisJS implementation, database schema, migrations, API endpoints", "Milestones 0 to 8"],
+            ["Frontend / UI Engineer", "Student portal, staff dashboards, finance workspace, reporting screens", "Milestones 1 to 8"],
+            ["Quality and Deployment Engineer", "Testing, environment setup, backup verification, deployment, training", "Milestones 3 to 8"]
+          ]
+        }
+      },
+      {
+        heading: "Decision Rights (RACI)",
+        body: [
+          "RACI clarifies who is Responsible (R), Accountable (A), Consulted (C), and Informed (I) for each major decision. The full matrix is shared with the school at project kickoff and covers scope, requirements, design, schema, UI workflows, mark correction policy, transcript issuance, fee structure, finance-linked restrictions, milestone sign-off, scope changes, and go-live."
+        ]
+      },
+      {
+        heading: "Review Cadence",
+        body: [
+          "The project runs on a layered cadence: a weekly written status update, a biweekly review meeting with user representatives, and a monthly steering review with school management. The school can request an additional review at any time if a concern cannot wait for the next scheduled meeting."
+        ]
       }
     ],
     figure: figures.lifecycle
@@ -423,13 +456,24 @@ export const proposalPages = [
     ],
     sections: [
       {
+        heading: "Why Full Institutional Release Is Recommended",
+        body: [
+          "The Full Institutional Release is recommended for three concrete reasons. First, the school's pain points are caused by the absence of centralized source records, not just the absence of a portal. The MVP tier covers login and basic records but does not include the transcript workflow or richer permissions — without those, the school would still need to prepare transcripts manually outside the system, which is the single largest hidden cost in the current process.",
+          "Second, the Full Release includes the modules the school has explicitly asked for: reporting, transcript workflow, data import, training, and handover. The MVP does not cover training and handover, which are not optional for a school moving from paper to digital.",
+          "Third, the Extended Release is built for institutions that have already stabilized their first digital system. Mulago has not yet run its first digital system. Paying for analytics and workflow automation on day one would be buying capability the school cannot yet use. The Full Release gives the school the foundation; the Extended Release can be revisited after 12 to 18 months of operational use."
+        ]
+      },
+      {
         heading: "Payment Milestones",
+        body: [
+          "The payment schedule aligns payment with verified delivery. The school is not asked to release the largest share until core development has actually been demonstrated."
+        ],
         table: {
           headers: ["Milestone", "Percentage"],
           rows: [
-            ["Contract signing and project kickoff", "30%"],
-            ["Requirements and design approval", "20%"],
-            ["Core development demonstration", "25%"],
+            ["Contract signing and project kickoff", "20%"],
+            ["Requirements and design approval", "25%"],
+            ["Core development demonstration", "30%"],
             ["User acceptance and deployment readiness", "15%"],
             ["Final deployment, training, and handover", "10%"]
           ]
@@ -468,12 +512,35 @@ export const proposalPages = [
             ["Historical data migration", "From UGX 5,000,000"]
           ]
         }
+      },
+      {
+        heading: "Hosting and Infrastructure Recommendation",
+        body: [
+          "Hosting is not included in the development pricing because the right hosting choice depends on the school's operational preferences. For a system of this size (estimated 1,000 to 3,000 active students, 50 to 100 staff), a managed virtual private server is the most cost-effective production environment."
+        ],
+        table: {
+          headers: ["Option", "Indicative Monthly Cost", "Suitable For"],
+          rows: [
+            ["Hostinger Business or equivalent (Kampala region)", "UGX 80,000 to UGX 150,000", "Small-to-medium institutional use, single-region access"],
+            ["DigitalOcean or Linode managed droplet (2 vCPU, 4 GB RAM, 80 GB SSD)", "UGX 120,000 to UGX 200,000", "Reliable production use with predictable performance"],
+            ["Local data center or on-premise server", "UGX 4,000,000 to UGX 8,000,000 capex", "Schools that require on-premise hosting for data residency"]
+          ]
+        }
+      },
+      {
+        heading: "Hosting Responsibilities",
+        body: [
+          "The vendor will provision the production environment, configure backups with a documented restore procedure, install and renew SSL certificates, configure the staging environment for change verification, and provide a one-page operational runbook so the school's ICT team can perform basic checks.",
+          "The school will own the hosting account and credentials, the domain name and DNS records, the decision on data residency (in-region or on-premise), and access to the backup media if data residency requires physical control.",
+          "The school should budget approximately UGX 200,000 to UGX 400,000 per month for hosting, domain, and SSL combined during the first year."
+        ]
       }
     ]
   },
   {
     chapter: "Chapter Five",
     title: "Long-Term Support and Continuous Development",
+    lead: "Support is structured to be predictable for the school. A previous version included a Continuous Development package at UGX 5,000,000 per month; that figure has been removed in favor of a quarterly retainer and a transparent change-request rate card.",
     sections: [
       {
         heading: "Support Packages",
@@ -481,21 +548,43 @@ export const proposalPages = [
           headers: ["Plan", "Monthly Fee", "Included Support"],
           rows: [
             ["Essential Support", "UGX 1,500,000", "Bug fixes, email or phone support, minor configuration help, monthly health check, and basic backup review."],
-            ["Standard Support", "UGX 3,000,000", "Essential support plus priority issue handling, monthly maintenance, small workflow refinements, backup review, and user assistance."],
-            ["Continuous Development", "UGX 5,000,000", "Standard support plus planned monthly development work, reporting improvements, performance review, and security review."]
+            ["Standard Support", "UGX 3,000,000", "Essential support plus priority issue handling, monthly maintenance, small workflow refinements, backup review, and user assistance."]
           ]
         }
       },
       {
-        heading: "Optional Development Retainers",
+        heading: "Path A: Quarterly Improvement Retainer",
+        body: [
+          "A fixed quarterly retainer reserves a block of development time the school can draw on as needed. Unused hours do not roll over beyond the quarter. This is the right path if the school expects steady, predictable improvement work."
+        ],
         table: {
-          headers: ["Retainer", "Monthly Fee", "Development Time"],
+          headers: ["Retainer", "Quarterly Fee", "Included Time", "Effective Hourly Rate"],
           rows: [
-            ["Light Development", "UGX 2,000,000", "Up to 16 hours per month."],
-            ["Growth Development", "UGX 4,000,000", "Up to 36 hours per month."],
-            ["Dedicated Improvement Track", "UGX 7,000,000", "Up to 72 hours per month."]
+            ["Light", "UGX 4,500,000 per quarter", "16 hours per month (48 per quarter)", "UGX 93,750 per hour"],
+            ["Standard", "UGX 9,000,000 per quarter", "36 hours per month (108 per quarter)", "UGX 83,333 per hour"],
+            ["Extended", "UGX 16,000,000 per quarter", "72 hours per month (216 per quarter)", "UGX 74,074 per hour"]
           ]
         }
+      },
+      {
+        heading: "Path B: Change-Request Rate Card",
+        body: [
+          "The school can pay for improvement work as requested, with no retainer. Each change request is scoped, quoted, and approved in writing before any work begins. This is the right path if the school's needs are irregular or hard to predict."
+        ],
+        table: {
+          headers: ["Work Type", "Rate"],
+          rows: [
+            ["Minor UI or report adjustment (under 8 hours)", "UGX 125,000 per hour"],
+            ["Workflow refinement (8 to 24 hours)", "UGX 110,000 per hour, quoted as a fixed package"],
+            ["New module or major feature (over 24 hours)", "Scoped and quoted separately, typically UGX 90,000 to UGX 100,000 per hour"]
+          ]
+        }
+      },
+      {
+        heading: "Recommended First-Year Combination",
+        body: [
+          "For a school going live for the first time, the recommended combination is Standard Support (UGX 3,000,000 per month) plus the Light Quarterly Retainer (UGX 4,500,000 per quarter) for the first 12 months. This works out to approximately UGX 4,500,000 per month for the first year, with the flexibility to drop the retainer in year two once the system has stabilized."
+        ]
       }
     ],
     figure: figures.comparison
