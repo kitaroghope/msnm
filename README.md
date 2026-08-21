@@ -6,9 +6,13 @@ Academic management platform. Architecture and phased scope are documented in
 ## Stack
 
 - **NestJS** (TypeScript) — modular monolith, one module per business domain
-- **Drizzle ORM** + **Postgres** (Neon, via the WebSocket `neon-serverless` driver — real
-  transaction support without a traditional always-open connection pool; the plain
-  HTTP driver was tried first but doesn't support multi-statement transactions)
+- **Drizzle ORM** + **Postgres** via the standard `pg` (`node-postgres`) driver —
+  `DATABASE_URL` can point at Neon, localhost, RDS, Supabase, or any other Postgres
+  host interchangeably. Pool size is capped small (`DB_POOL_MAX`, default 5) to keep
+  memory bounded on resource-constrained shared hosting. (Neon's own WebSocket driver
+  was tried first for a smaller footprint, but it's Neon-specific and won't connect to
+  a plain local/other-provider Postgres — `pg` trades a little of that footprint for
+  real portability.)
 - **JWT** access tokens + rotating refresh tokens (device-scoped, revocable, reuse-detected)
 - **BullMQ** (Redis) for background jobs (billing, notifications, transcript generation) —
   scaffolded but not yet wired to a running Redis instance

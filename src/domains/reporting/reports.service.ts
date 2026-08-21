@@ -2,12 +2,12 @@ import { Injectable, Inject } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { IDENTITY_CONTRACT, IdentityContract } from '../identity/contracts/identity.contract';
 import { FINANCE_CONTRACT, FinanceContract } from '../finance/contracts/finance.contract';
 import { POLICY_CONTRACT, PolicyContract } from '../policy/contracts/policy.contract';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 @Injectable()
 export class ReportsService {

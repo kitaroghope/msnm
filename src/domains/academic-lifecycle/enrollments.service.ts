@@ -2,11 +2,11 @@ import { Injectable, Inject, BadRequestException, NotFoundException } from '@nes
 import { and, eq } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { AcademicLifecycleContract, SemesterRegistrationStatus, SemesterRegistrationSummary, SemesterSummary } from './contracts/academic-lifecycle.contract';
 import { CreateProgramEnrollmentDto, CreateSemesterRegistrationDto } from './dto/academic-lifecycle.dto';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 @Injectable()
 export class EnrollmentsService implements AcademicLifecycleContract {

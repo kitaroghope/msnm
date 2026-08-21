@@ -2,10 +2,10 @@ import { Injectable, Inject } from '@nestjs/common';
 import { eq, isNull } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { CreateDepartmentDto, CreateProgramDto } from './dto/academic-lifecycle.dto';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 @Injectable()
 export class DepartmentsService {

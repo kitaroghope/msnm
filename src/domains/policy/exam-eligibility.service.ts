@@ -2,12 +2,12 @@ import { Injectable, Inject, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { ACADEMIC_LIFECYCLE_CONTRACT, AcademicLifecycleContract } from '../academic-lifecycle/contracts/academic-lifecycle.contract';
 import { FINANCE_CONTRACT, FinanceContract } from '../finance/contracts/finance.contract';
 import { EvaluateExamEligibilityDto, OverrideExamEligibilityDto } from './dto/policy.dto';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 /**
  * Phase 7 rule: policy consumes source records, it never mutates them.

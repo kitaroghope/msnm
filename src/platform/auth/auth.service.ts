@@ -6,9 +6,9 @@ import { randomUUID, createHash } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { DRIZZLE } from '../database/database.module';
 import * as schema from '../database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');

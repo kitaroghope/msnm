@@ -3,11 +3,11 @@ import { eq, isNull } from 'drizzle-orm';
 import * as bcrypt from 'bcryptjs';
 import { DRIZZLE } from '../database/database.module';
 import * as schema from '../database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { CreateStaffDto } from './dto/staff.dto';
 import { StaffContract, StaffSummary } from './contracts/staff.contract';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 @Injectable()
 export class StaffService implements StaffContract {

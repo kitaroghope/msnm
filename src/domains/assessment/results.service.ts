@@ -2,12 +2,12 @@ import { Injectable, Inject, BadRequestException, NotFoundException } from '@nes
 import { eq } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { TEACHING_CONTRACT, TeachingContract } from '../teaching/contracts/teaching.contract';
 import { AssessmentContract, PublishedResultSummary } from './contracts/assessment.contract';
 import { ApproveResultDto } from './dto/assessment.dto';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 @Injectable()
 export class ResultsService implements AssessmentContract {

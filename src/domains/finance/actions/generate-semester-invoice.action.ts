@@ -3,11 +3,11 @@ import { and, eq, isNull, or } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { DRIZZLE } from '../../../platform/database/database.module';
 import * as schema from '../../../platform/database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { ACADEMIC_LIFECYCLE_CONTRACT, AcademicLifecycleContract } from '../../academic-lifecycle/contracts/academic-lifecycle.contract';
 import { GenerateSemesterInvoiceDto } from '../dto/finance.dto';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 /**
  * Deliberately invoked as its own action, separate from

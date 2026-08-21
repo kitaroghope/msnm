@@ -2,14 +2,14 @@ import { Injectable, Inject, NotFoundException, ConflictException } from '@nestj
 import { and, eq, isNull } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { CURRICULUM_CONTRACT, CurriculumContract } from '../curriculum/contracts/curriculum.contract';
 import { ACADEMIC_LIFECYCLE_CONTRACT, AcademicLifecycleContract } from '../academic-lifecycle/contracts/academic-lifecycle.contract';
 import { STAFF_CONTRACT, StaffContract } from '../../platform/auth/contracts/staff.contract';
 import { CourseOfferingSummary, CourseAttemptSummary, TeachingContract } from './contracts/teaching.contract';
 import { CreateCourseOfferingDto, CreateTeachingAssignmentDto, CreateTimetableSlotDto } from './dto/teaching.dto';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 @Injectable()
 export class CourseOfferingsService implements TeachingContract {

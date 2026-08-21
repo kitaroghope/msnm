@@ -2,13 +2,13 @@ import { Injectable, Inject, NotFoundException, BadRequestException } from '@nes
 import { eq } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { FINANCE_CONTRACT, FinanceContract } from '../finance/contracts/finance.contract';
 import { AcademicStandingService } from './academic-standing.service';
 import { PolicyContract, GraduationStatusSummary } from './contracts/policy.contract';
 import { EvaluateGraduationDto, ApproveGraduationDto } from './dto/policy.dto';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 /**
  * Phase 7's core distinction: system-detected eligibility for review is not

@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { IDENTITY_CONTRACT, IdentityContract } from '../identity/contracts/identity.contract';
 import { ACADEMIC_LIFECYCLE_CONTRACT, AcademicLifecycleContract } from '../academic-lifecycle/contracts/academic-lifecycle.contract';
 import { CURRICULUM_CONTRACT, CurriculumContract } from '../curriculum/contracts/curriculum.contract';
@@ -12,7 +12,7 @@ import { FINANCE_CONTRACT, FinanceContract } from '../finance/contracts/finance.
 import { POLICY_CONTRACT, PolicyContract } from '../policy/contracts/policy.contract';
 import { GenerateTranscriptDto } from './dto/reporting.dto';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 /**
  * Phase 8's core rule: the transcript is an official presentation of

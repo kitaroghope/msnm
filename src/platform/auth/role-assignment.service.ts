@@ -2,10 +2,10 @@ import { Injectable, Inject, NotFoundException, BadRequestException } from '@nes
 import { and, eq, isNull } from 'drizzle-orm';
 import { DRIZZLE } from '../database/database.module';
 import * as schema from '../database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { AssignRoleDto, AssignStaffPositionDto } from './dto/staff.dto';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 /**
  * Implements the "loosely attached, revocable" grant pattern: nothing is

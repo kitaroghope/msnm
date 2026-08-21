@@ -2,10 +2,10 @@ import { Injectable, Inject, ConflictException, BadRequestException } from '@nes
 import { eq } from 'drizzle-orm';
 import { DRIZZLE } from '../../../platform/database/database.module';
 import * as schema from '../../../platform/database/schema';
-import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { IDENTITY_CONTRACT, IdentityContract } from '../../identity/contracts/identity.contract';
 
-type Db = NeonDatabase<typeof schema>;
+type Db = NodePgDatabase<typeof schema>;
 
 /**
  * The Phase 0 conversion boundary. Admissions depends on Identity only
