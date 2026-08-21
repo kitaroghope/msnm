@@ -1,0 +1,132 @@
+import { IsString, IsOptional, IsUUID, IsInt, IsDateString, IsIn, IsBoolean, Min } from 'class-validator';
+
+export class CreateCourseUnitDto {
+  @IsString()
+  code!: string;
+
+  @IsString()
+  title!: string;
+
+  @IsOptional()
+  @IsString()
+  shortTitle?: string;
+
+  @IsInt()
+  @Min(1)
+  creditUnits!: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  contactHours?: number;
+
+  @IsOptional()
+  @IsString()
+  courseLevel?: string;
+}
+
+export class CreateCurriculumDto {
+  @IsUUID()
+  programId!: string;
+
+  @IsString()
+  code!: string;
+
+  @IsString()
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+}
+
+export class CreateCurriculumVersionDto {
+  @IsUUID()
+  curriculumId!: string;
+
+  @IsString()
+  versionCode!: string;
+
+  @IsString()
+  versionName!: string;
+
+  @IsDateString()
+  effectiveStartDate!: string;
+
+  @IsOptional()
+  @IsDateString()
+  effectiveEndDate?: string;
+
+  @IsOptional()
+  @IsString()
+  changeSummary?: string;
+}
+
+export class CreateRequirementCategoryDto {
+  @IsString()
+  code!: string;
+
+  @IsString()
+  name!: string;
+
+  @IsOptional()
+  @IsInt()
+  sortOrder?: number;
+}
+
+export class CreateCurriculumRequirementDto {
+  @IsUUID()
+  curriculumVersionId!: string;
+
+  @IsUUID()
+  requirementCategoryId!: string;
+
+  @IsString()
+  code!: string;
+
+  @IsString()
+  name!: string;
+
+  @IsOptional()
+  @IsInt()
+  minUnitsRequired?: number;
+
+  @IsOptional()
+  @IsInt()
+  minCreditUnitsRequired?: number;
+
+  @IsOptional()
+  @IsIn(['all_mandatory', 'choose_n_units', 'choose_n_credits'])
+  selectionRuleType?: string;
+}
+
+export class AddCurriculumRequirementUnitDto {
+  @IsUUID()
+  curriculumRequirementId!: string;
+
+  @IsUUID()
+  courseUnitId!: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isMandatory?: boolean;
+
+  @IsOptional()
+  @IsString()
+  minimumGrade?: string;
+}
+
+export class AssignStudentCurriculumDto {
+  @IsUUID()
+  studentId!: string;
+
+  @IsUUID()
+  programEnrollmentId!: string;
+
+  @IsUUID()
+  curriculumVersionId!: string;
+
+  @IsOptional()
+  @IsString()
+  assignmentReason?: string;
+}

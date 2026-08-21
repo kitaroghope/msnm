@@ -1,0 +1,140 @@
+import { pgTable, uuid, varchar, integer, boolean, timestamp, date, index } from 'drizzle-orm/pg-core';
+
+/**
+ * Curriculum domain (Phase 3) — owns academic obligation: what a student is
+ * expected to complete, under which versioned rule set. References
+ * programs/students by id only (owned by Academic Lifecycle / Identity).
+ *
+ * Milestone 2 core scope only — Specialization, Prerequisite,
+ * CourseUnitReplacement/Equivalence, CurriculumTransition are deferred to a
+ * later wave per the roadmap's own "optional to defer" guidance.
+ */
+
+export const courseUnits = pgTable('course_units', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: varchar('code', { length: 30 }).notNull().unique(),
+  title: varchar('title', { length: 200 }).notNull(),
+  shortTitle: varchar('short_title', { length: 60 }),
+  creditUnits: integer('credit_units').notNull(),
+  contactHours: integer('contact_hours'),
+  courseLevel: varchar('course_level', { length: 30 }),
+  description: varchar('description', { length: 1000 }),
+  status: varchar('status', { length: 20 }).notNull().default('active'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid('created_by'),
+  updatedBy: uuid('updated_by'),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});
+
+export const curricula = pgTable('curricula', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  programId: uuid('program_id').notNull(), // AcademicLifecycle.programs — cross-domain id only
+  code: varchar('code', { length: 30 }).notNull().unique(),
+  name: varchar('name', { length: 200 }).notNull(),
+  description: varchar('description', { length: 1000 }),
+  status: varchar('status', { length: 20 }).notNull().default('active'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid('created_by'),
+  updatedBy: uuid('updated_by'),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});
+
+export const curriculumVersions = pgTable(
+  'curriculum_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    curriculumId: uuid('curriculum_id').notNull().references(() => curricula.id),
+    versionCode: varchar('version_code', { length: 30 }).notNull(),
+    versionName: varchar('version_name', { length: 150 }).notNull(),
+    effectiveStartDate: date('effective_start_date').notNull(),
+    effectiveEndDate: date('effective_end_date'),
+    status: varchar('status', { length: 20 }).notNull().default('draft'), // draft|under_review|approved|published|retired
+    changeSummary: varchar('change_summary', { length: 1000 }),
+    approvalReference: varchar('approval_reference', { length: 150 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by'),
+    updatedBy: uuid('updated_by'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => ({
+    curriculumIdx: index('curriculum_versions_curriculum_idx').on(t.curriculumId),
+  }),
+);
+
+export const requirementCategories = pgTable('requirement_categories', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: varchar('code', { length: 30 }).notNull().unique(),
+  name: varchar('name', { length: 100 }).notNull(),
+  description: varchar('description', { length: 500 }),
+  sortOrder: integer('sort_order').notNull().default(0),
+  status: varchar('status', { length: 20 }).notNull().default('active'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const curriculumRequirements = pgTable(
+  'curriculum_requirements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    curriculumVersionId: uuid('curriculum_version_id').notNull().references(() => curriculumVersions.id),
+    requirementCategoryId: uuid('requirement_category_id').notNull().references(() => requirementCategories.id),
+    code: varchar('code', { length: 30 }).notNull(),
+    name: varchar('name', { length: 150 }).notNull(),
+    description: varchar('description', { length: 1000 }),
+    minUnitsRequired: integer('min_units_required'),
+    minCreditUnitsRequired: integer('min_credit_units_required'),
+    maxCreditUnitsAllowed: integer('max_credit_units_allowed'),
+    selectionRuleType: varchar('selection_rule_type', { length: 30 }).notNull().default('all_mandatory'), // all_mandatory|choose_n_units|choose_n_credits
+    sortOrder: integer('sort_order').notNull().default(0),
+    status: varchar('status', { length: 20 }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by'),
+    updatedBy: uuid('updated_by'),
+  },
+  (t) => ({
+    versionIdx: index('curriculum_requirements_version_idx').on(t.curriculumVersionId),
+  }),
+);
+
+export const curriculumRequirementUnits = pgTable(
+  'curriculum_requirement_units',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    curriculumRequirementId: uuid('curriculum_requirement_id').notNull().references(() => curriculumRequirements.id),
+    courseUnitId: uuid('course_unit_id').notNull().references(() => courseUnits.id),
+    isMandatory: boolean('is_mandatory').notNull().default(true),
+    minimumGrade: varchar('minimum_grade', { length: 10 }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    notes: varchar('notes', { length: 500 }),
+    status: varchar('status', { length: 20 }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    requirementIdx: index('curriculum_requirement_units_requirement_idx').on(t.curriculumRequirementId),
+  }),
+);
+
+export const studentCurriculumAssignments = pgTable(
+  'student_curriculum_assignments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    studentId: uuid('student_id').notNull(), // Identity.students
+    programEnrollmentId: uuid('program_enrollment_id').notNull(), // AcademicLifecycle.programEnrollments
+    curriculumVersionId: uuid('curriculum_version_id').notNull().references(() => curriculumVersions.id),
+    assignmentDate: timestamp('assignment_date', { withTimezone: true }).notNull().defaultNow(),
+    status: varchar('status', { length: 20 }).notNull().default('active'),
+    assignmentReason: varchar('assignment_reason', { length: 255 }),
+    isCurrent: boolean('is_current').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by'),
+    updatedBy: uuid('updated_by'),
+  },
+  (t) => ({
+    studentIdx: index('student_curriculum_assignments_student_idx').on(t.studentId, t.isCurrent),
+  }),
+);

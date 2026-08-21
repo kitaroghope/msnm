@@ -1,0 +1,92 @@
+import { Injectable, Inject, BadRequestException, NotFoundException } from '@nestjs/common';
+import { and, eq } from 'drizzle-orm';
+import { randomUUID } from 'crypto';
+import { DRIZZLE } from '../../platform/database/database.module';
+import * as schema from '../../platform/database/schema';
+import type { NeonDatabase } from 'drizzle-orm/neon-serverless';
+import { SubmitApplicationDto, CheckStatusDto } from './dto/submit-application.dto';
+
+type Db = NeonDatabase<typeof schema>;
+
+@Injectable()
+export class ApplicationsService {
+  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+
+  /**
+   * One transaction for applicant + application + choice, avoiding the
+   * duplicate-lookup and non-atomic ref-number issue from the earlier
+   * Laravel prototype.
+   */
+  async submit(dto: SubmitApplicationDto) {
+    const [cycle] = await this.db
+      .select()
+      .from(schema.admissionCycles)
+      .where(and(eq(schema.admissionCycles.id, dto.admissionCycleId), eq(schema.admissionCycles.status, 'active')))
+      .limit(1);
+    if (!cycle) throw new BadRequestException('Admission cycle is not open');
+
+    return this.db.transaction(async (tx) => {
+      const applicantReference = `APP-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 4).toUpperCase()}`;
+      const [applicant] = await tx
+        .insert(schema.applicants)
+        .values({
+          applicantReference,
+          firstName: dto.firstName,
+          middleName: dto.middleName,
+          lastName: dto.lastName,
+          email: dto.email,
+          phone: dto.phone,
+          dateOfBirth: dto.dateOfBirth,
+          gender: dto.gender,
+          status: 'submitted',
+        })
+        .returning();
+
+      const applicationReference = `REF-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 4).toUpperCase()}`;
+      const [application] = await tx
+        .insert(schema.applications)
+        .values({
+          applicantId: applicant.id,
+          admissionCycleId: cycle.id,
+          applicationReference,
+          submissionDate: new Date(),
+          status: 'submitted',
+        })
+        .returning();
+
+      await tx.insert(schema.applicationChoices).values({
+        applicationId: application.id,
+        programId: dto.programId,
+        choiceRank: 'first',
+      });
+
+      return { applicantReference, applicationReference };
+    });
+  }
+
+  async checkStatus(dto: CheckStatusDto) {
+    const [application] = await this.db
+      .select({
+        id: schema.applications.id,
+        status: schema.applications.status,
+        applicantId: schema.applications.applicantId,
+      })
+      .from(schema.applications)
+      .where(eq(schema.applications.applicationReference, dto.applicationReference))
+      .limit(1);
+
+    if (!application) throw new NotFoundException('Application not found');
+
+    const [applicant] = await this.db
+      .select({ email: schema.applicants.email, status: schema.applicants.status })
+      .from(schema.applicants)
+      .where(eq(schema.applicants.id, application.applicantId))
+      .limit(1);
+
+    if (!applicant || applicant.email.toLowerCase() !== dto.email.toLowerCase()) {
+      throw new NotFoundException('Application not found');
+    }
+
+    return { applicationStatus: application.status, applicantStatus: applicant.status };
+  }
+}
