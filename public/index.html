@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b5d4b" />
+    <meta name="description" content="Mulago School of Nursing and Midwifery management portal" />
+    <title>MSNM Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="MSNM home">
+          <span class="brand-mark">M</span>
+          <span><strong>MSNM</strong><small>Academic Portal</small></span>
+        </a>
+        <nav aria-label="Main navigation">
+          <a class="nav-link active" href="#overview"><span>⌂</span> Overview</a>
+          <a class="nav-link" href="#admissions"><span>◫</span> Admissions</a>
+          <a class="nav-link" href="#academics"><span>▤</span> Academics</a>
+          <a class="nav-link" href="#students"><span>♙</span> Students</a>
+          <a class="nav-link" href="#assessment"><span>✓</span> Assessment</a>
+          <a class="nav-link" href="#finance"><span>₤</span> Finance</a>
+          <a class="nav-link" href="#reports"><span>↗</span> Reports</a>
+        </nav>
+        <div class="sidebar-foot">
+          <span class="status-dot"></span>
+          <div><strong>System operational</strong><small>API connected</small></div>
+        </div>
+      </aside>
+
+      <main>
+        <header class="topbar">
+          <button class="menu-button" aria-label="Toggle menu">☰</button>
+          <div class="search"><span>⌕</span><input placeholder="Search students, courses, reports…" /></div>
+          <button class="icon-button" aria-label="Notifications">♢<i></i></button>
+          <button class="profile"><span>AD</span><span><strong>Administrator</strong><small>Academic Registry</small></span></button>
+        </header>
+
+        <section class="content" id="overview">
+          <div class="welcome">
+            <div><p class="eyebrow">Wednesday, 26 August 2026</p><h1>Good afternoon, Administrator.</h1><p>Here is what is happening across the school today.</p></div>
+            <button class="primary-button" id="openLogin">Connect account <span>→</span></button>
+          </div>
+
+          <div class="metrics">
+            <article class="metric"><div class="metric-icon green">♙</div><div><span>Total students</span><strong>1,248</strong><small class="up">↑ 8.2% <em>this semester</em></small></div></article>
+            <article class="metric"><div class="metric-icon gold">◫</div><div><span>New applications</span><strong>326</strong><small class="up">↑ 12.5% <em>this cycle</em></small></div></article>
+            <article class="metric"><div class="metric-icon blue">▤</div><div><span>Active courses</span><strong>48</strong><small><em>Across 6 programmes</em></small></div></article>
+            <article class="metric"><div class="metric-icon rose">✓</div><div><span>Pending results</span><strong>17</strong><small class="warn">Needs attention</small></div></article>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="panel activity-panel">
+              <div class="panel-heading"><div><h2>Admissions overview</h2><p>Application progress for the 2026/27 intake</p></div><button>View applications →</button></div>
+              <div class="admission-summary">
+                <div class="donut"><div><strong>326</strong><span>Total</span></div></div>
+                <div class="legend">
+                  <div><i class="submitted"></i><span>Submitted</span><strong>186</strong><small>57%</small></div>
+                  <div><i class="review"></i><span>Under review</span><strong>84</strong><small>26%</small></div>
+                  <div><i class="accepted"></i><span>Accepted</span><strong>42</strong><small>13%</small></div>
+                  <div><i class="incomplete"></i><span>Incomplete</span><strong>14</strong><small>4%</small></div>
+                </div>
+              </div>
+            </article>
+
+            <article class="panel quick-panel">
+              <div class="panel-heading"><div><h2>Quick actions</h2><p>Common administrative tasks</p></div></div>
+              <div class="quick-grid">
+                <button><span>＋</span><strong>Add student</strong><small>Create a student record</small></button>
+                <button><span>▤</span><strong>Enter marks</strong><small>Record assessment results</small></button>
+                <button><span>₤</span><strong>Post payment</strong><small>Record a fee payment</small></button>
+                <button><span>↗</span><strong>Run report</strong><small>Generate school reports</small></button>
+              </div>
+            </article>
+
+            <article class="panel table-panel">
+              <div class="panel-heading"><div><h2>Recent activity</h2><p>Latest updates from across the platform</p></div><button>View all activity</button></div>
+              <div class="activity-list">
+                <div><span class="avatar green">JN</span><p><strong>New application submitted</strong><small>Joan Namusoke · Diploma in Nursing</small></p><time>12 min ago</time></div>
+                <div><span class="avatar gold">MK</span><p><strong>Semester payment received</strong><small>Moses Kato · UGX 1,250,000</small></p><time>38 min ago</time></div>
+                <div><span class="avatar blue">SR</span><p><strong>Results approved</strong><small>Senior Registrar · Community Health</small></p><time>1 hr ago</time></div>
+                <div><span class="avatar rose">AM</span><p><strong>Transcript generated</strong><small>Amina Mbabazi · Student #MSNM-0241</small></p><time>2 hrs ago</time></div>
+              </div>
+            </article>
+
+            <article class="panel calendar-panel">
+              <div class="panel-heading"><div><h2>Upcoming</h2><p>Academic calendar</p></div><button>Calendar →</button></div>
+              <div class="events">
+                <div><time><strong>28</strong><small>AUG</small></time><p><strong>Clinical placement briefing</strong><small>9:00 AM · Main Hall</small></p></div>
+                <div><time><strong>02</strong><small>SEP</small></time><p><strong>Results approval deadline</strong><small>Academic Registrar</small></p></div>
+                <div><time><strong>08</strong><small>SEP</small></time><p><strong>Semester II begins</strong><small>All programmes</small></p></div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="loginDialog">
+      <form id="loginForm">
+        <button type="button" class="close" aria-label="Close">×</button>
+        <span class="brand-mark modal-mark">M</span>
+        <p class="eyebrow">Secure staff access</p>
+        <h2>Connect to MSNM</h2>
+        <p>Sign in with an account seeded in the backend.</p>
+        <label>Email<input name="email" type="email" placeholder="admin@msnm.local" required /></label>
+        <label>Password<input name="password" type="password" placeholder="••••••••••••" required /></label>
+        <button class="primary-button submit" type="submit">Sign in <span>→</span></button>
+        <div class="form-message" role="status"></div>
+      </form>
+    </dialog>
+    <script src="/app.js" defer></script>
+  </body>
+</html>
