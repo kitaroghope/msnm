@@ -4,9 +4,12 @@ import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { FINANCE_CONTRACT, FinanceContract } from '../finance/contracts/finance.contract';
+import { AuditService } from '../../platform/audit/audit.service';
 import { AcademicStandingService } from './academic-standing.service';
-import { PolicyContract, GraduationStatusSummary } from './contracts/policy.contract';
+import { GraduationStatusSummary } from './contracts/policy.contract';
 import { EvaluateGraduationDto, ApproveGraduationDto } from './dto/policy.dto';
+import { ACADEMIC_LIFECYCLE_CONTRACT, AcademicLifecycleContract } from '../academic-lifecycle/contracts/academic-lifecycle.contract';
+import { APPROVAL_CONTRACT, ApprovalContract } from '../../platform/approval/contracts/approval.contract';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -17,11 +20,14 @@ type Db = NodePgDatabase<typeof schema>;
  * explicitly governed institutional action.
  */
 @Injectable()
-export class GraduationDecisionsService implements PolicyContract {
+export class GraduationDecisionsService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(FINANCE_CONTRACT) private readonly finance: FinanceContract,
+    private readonly audit: AuditService,
     private readonly academicStanding: AcademicStandingService,
+    @Inject(ACADEMIC_LIFECYCLE_CONTRACT) private readonly academicLifecycle: AcademicLifecycleContract,
+    @Inject(APPROVAL_CONTRACT) private readonly approvals: ApprovalContract,
   ) {}
 
   async getLatestGraduationDecision(studentId: string, programEnrollmentId: string): Promise<GraduationStatusSummary | null> {
@@ -45,6 +51,14 @@ export class GraduationDecisionsService implements PolicyContract {
   }
 
   async evaluate(dto: EvaluateGraduationDto, evaluatedBy: string) {
+    // The program enrollment is a cross-domain id: confirm it exists and
+    // belongs to this student before a graduation decision is evaluated.
+    const enrollment = await this.academicLifecycle.getProgramEnrollmentSummary(dto.programEnrollmentId);
+    if (!enrollment) throw new NotFoundException('Program enrollment not found');
+    if (enrollment.studentId !== dto.studentId) {
+      throw new BadRequestException('Program enrollment does not belong to this student');
+    }
+
     const balance = await this.finance.getStudentBalance(dto.studentId);
     const standing = await this.academicStanding.getLatestForEnrollment(dto.studentId, dto.programEnrollmentId);
 
@@ -64,10 +78,42 @@ export class GraduationDecisionsService implements PolicyContract {
         programEnrollmentId: dto.programEnrollmentId,
         decisionStatus,
         decisionReason,
+        derivationContext: {
+          // The clearance test as applied: zero balance and a good/cleared
+          // standing. Recorded with the values, so a disputed decision can be
+          // re-read rather than re-guessed.
+          rules: { requiresZeroBalance: true, acceptedStanding: ['good_standing', 'cleared'] },
+          finance: {
+            totalOutstanding: balance.totalOutstanding,
+            hasOverdueInvoice: balance.hasOverdueInvoice,
+          },
+          standing: standing
+            ? {
+                id: standing.id,
+                standingStatus: standing.standingStatus,
+                effectiveDate: standing.effectiveDate,
+              }
+            : null,
+          outcome: decisionStatus,
+          evaluatedBy,
+          evaluatedAt: new Date().toISOString(),
+        },
         createdBy: evaluatedBy,
         updatedBy: evaluatedBy,
       })
       .returning();
+
+    await this.audit.record({
+      action: 'policy.graduation.evaluated',
+      targetType: 'graduation_decision',
+      targetId: row.id,
+      newState: {
+        decisionStatus,
+        decisionReason,
+        studentId: dto.studentId,
+        programEnrollmentId: dto.programEnrollmentId,
+      },
+    });
     return row;
   }
 
@@ -92,6 +138,27 @@ export class GraduationDecisionsService implements PolicyContract {
       })
       .where(eq(schema.graduationDecisions.id, id))
       .returning();
+
+    await this.approvals.decide({
+      targetType: 'graduation_decision',
+      targetId: row.id,
+      decision: dto.decisionStatus === 'approved' || dto.decisionStatus === 'conditionally_approved' ? 'approved' : 'rejected',
+      decidedBy: approvedBy,
+      decisionReason: dto.decisionReason ?? null,
+    });
+
+    await this.audit.record({
+      action: 'policy.graduation.approved',
+      targetType: 'graduation_decision',
+      targetId: row.id,
+      previousState: { decisionStatus: existing.decisionStatus },
+      newState: {
+        decisionStatus: row.decisionStatus,
+        graduationPeriodReference: row.graduationPeriodReference,
+        classificationReference: row.classificationReference,
+      },
+      reason: dto.decisionReason ?? null,
+    });
     return row;
   }
 }

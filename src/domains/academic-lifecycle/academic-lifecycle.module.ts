@@ -1,16 +1,18 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../../platform/auth/auth.module';
-import { DepartmentsService, ProgramsService } from './departments.service';
+import { IdentityModule } from '../identity/identity.module';
+import { ProgramsService } from './departments.service';
 import { AcademicYearsService, SemestersService } from './academic-calendar.service';
 import { EnrollmentsService } from './enrollments.service';
 import { AcademicLifecycleController } from './academic-lifecycle.controller';
 import { ACADEMIC_LIFECYCLE_CONTRACT } from './contracts/academic-lifecycle.contract';
 
 @Module({
-  imports: [AuthModule],
+  // Identity is the foundational domain: Academic Lifecycle may depend on it
+  // (Phase 1's matrix) to validate the student and department ids it stores.
+  imports: [AuthModule, IdentityModule],
   controllers: [AcademicLifecycleController],
   providers: [
-    DepartmentsService,
     ProgramsService,
     AcademicYearsService,
     SemestersService,

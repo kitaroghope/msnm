@@ -71,14 +71,15 @@ This phase must preserve the project-wide rules already established.
 ### 1. UUID-only primary keys
 All persistent tables in this phase must use UUID primary keys.
 
-### 2. Cross-database portability
-The model must remain portable across SQLite, MySQL, and PostgreSQL.
+### 2. Database target: PostgreSQL
+The platform targets PostgreSQL exclusively (decision recorded in `phase-1 domain boundaries.md` §3).
 
 This means:
 
-- keep policy evaluation logic in the application layer
-- avoid database-specific procedural logic as the only policy engine
-- use portable statuses and controlled vocabularies
+- policy evaluation logic stays in application services; there is no database-side rule engine
+- rule parameters may be stored as `jsonb`, but the evaluation itself is code
+- statuses and controlled vocabularies remain constrained strings, not native enums
+- evaluation results are persisted as explainable records, not recomputed silently at read time
 
 ### 3. Policy must consume source records, not replace them
 This phase is not the ledger of academics, finance, or assessment.
@@ -648,13 +649,13 @@ These should be treated as non-negotiable.
 - graduation decisions must remain explainable from underlying academic and policy context
 - evaluation timing and rule context should be historically preservable
 
-## Portability-Safe Implementation Guidance
-Because SQLite, MySQL, and PostgreSQL are all targeted:
+## PostgreSQL Implementation Guidance
+PostgreSQL implementation guidance:
 
 - keep policy evaluation logic in application services
-- avoid database-specific rule engines as the only implementation path
-- use portable status fields and controlled vocabularies
-- preserve auditability and explainability independently of database engine features
+- keep policy evaluation in application services; there is no database rule engine
+- use constrained status fields and controlled vocabularies
+- keep auditability and explainability in application records rather than engine-specific features
 
 ## Suggested Implementation Order Within Phase 7
 Implement in the following sequence:
@@ -710,7 +711,7 @@ Do not proceed to Phase 8 until:
 - policy outputs are traceable to source records
 - override governance is documented
 - progression, standing, and graduation concepts are clearly defined
-- portability and UUID rules are preserved
+- UUID rules and the PostgreSQL target are preserved
 - the model is credible for institutional decision-making and official clearance
 
 ## Recommended Next Action

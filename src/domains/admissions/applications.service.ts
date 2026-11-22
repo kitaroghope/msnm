@@ -1,7 +1,8 @@
 import { Injectable, Inject, BadRequestException, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { randomUUID } from 'crypto';
 import { DRIZZLE } from '../../platform/database/database.module';
+import { NumberingService } from '../../platform/numbering/numbering.service';
+import { AuditService } from '../../platform/audit/audit.service';
 import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { SubmitApplicationDto, CheckStatusDto } from './dto/submit-application.dto';
@@ -10,7 +11,11 @@ type Db = NodePgDatabase<typeof schema>;
 
 @Injectable()
 export class ApplicationsService {
-  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Db,
+    private readonly numbering: NumberingService,
+    private readonly audit: AuditService,
+  ) {}
 
   /**
    * One transaction for applicant + application + choice, avoiding the
@@ -26,7 +31,7 @@ export class ApplicationsService {
     if (!cycle) throw new BadRequestException('Admission cycle is not open');
 
     return this.db.transaction(async (tx) => {
-      const applicantReference = `APP-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 4).toUpperCase()}`;
+      const applicantReference = await this.numbering.next('applicant', {}, tx);
       const [applicant] = await tx
         .insert(schema.applicants)
         .values({
@@ -38,11 +43,13 @@ export class ApplicationsService {
           phone: dto.phone,
           dateOfBirth: dto.dateOfBirth,
           gender: dto.gender,
+          nationality: dto.nationality,
+          applicantCategory: dto.applicantCategory,
           status: 'submitted',
         })
         .returning();
 
-      const applicationReference = `REF-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 4).toUpperCase()}`;
+      const applicationReference = await this.numbering.next('application', {}, tx);
       const [application] = await tx
         .insert(schema.applications)
         .values({
@@ -59,6 +66,25 @@ export class ApplicationsService {
         programId: dto.programId,
         choiceRank: 'first',
       });
+
+      // Applicant-initiated, so there is no authenticated actor yet — record it
+      // as a system action so the application's creation is still explainable.
+      await this.audit.record(
+        {
+          action: 'admission.application.submitted',
+          targetType: 'application',
+          targetId: application.id,
+          actorType: 'system',
+          newState: {
+            applicationReference,
+            applicantReference,
+            admissionCycleId: cycle.id,
+            programId: dto.programId,
+            applicantCategory: dto.applicantCategory,
+          },
+        },
+        tx,
+      );
 
       return { applicantReference, applicationReference };
     });

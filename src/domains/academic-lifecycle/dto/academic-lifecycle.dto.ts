@@ -1,20 +1,5 @@
 import { IsString, IsOptional, IsUUID, IsDateString, IsInt, IsIn, Min } from 'class-validator';
-
-export class CreateDepartmentDto {
-  @IsString()
-  code!: string;
-
-  @IsString()
-  name!: string;
-
-  @IsOptional()
-  @IsString()
-  shortName?: string;
-
-  @IsOptional()
-  @IsString()
-  description?: string;
-}
+import { AWARD_TYPES, ENTRY_MODES, STUDY_LEVELS } from '../../../platform/common/vocabularies';
 
 export class CreateProgramDto {
   @IsUUID()
@@ -27,7 +12,7 @@ export class CreateProgramDto {
   name!: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(AWARD_TYPES)
   awardType?: string;
 
   @IsOptional()
@@ -40,7 +25,7 @@ export class CreateProgramDto {
   durationUnit?: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(STUDY_LEVELS)
   studyLevel?: string;
 }
 
@@ -102,7 +87,7 @@ export class CreateProgramEnrollmentDto {
   startDate!: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(ENTRY_MODES)
   entryMode?: string;
 }
 

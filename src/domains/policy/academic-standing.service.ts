@@ -2,13 +2,17 @@ import { Injectable, Inject, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
+import { AuditService } from '../../platform/audit/audit.service';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 type Db = NodePgDatabase<typeof schema>;
 
 @Injectable()
 export class AcademicStandingService {
-  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Db,
+    private readonly audit: AuditService,
+  ) {}
 
   listForStudent(studentId: string) {
     return this.db.select().from(schema.academicStanding).where(eq(schema.academicStanding.studentId, studentId));
@@ -58,10 +62,39 @@ export class AcademicStandingService {
         standingStatus,
         evaluationReference: evaluation.id,
         evaluationReason,
+        derivationContext: {
+          progressEvaluation: {
+            id: evaluation.id,
+            evaluationStatus: evaluation.evaluationStatus,
+            evaluationDate: evaluation.evaluationDate,
+          },
+          priorStandingStatuses: priorStandings.map((s) => s.standingStatus),
+          escalationRule:
+            evaluation.evaluationStatus === 'repeat_required' || evaluation.evaluationStatus === 'exclusion_recommended'
+              ? hasPriorWarningOrProbation
+                ? 'repeat_after_warning_or_probation'
+                : 'first_progression_issue'
+              : 'no_progression_issue',
+          outcome: standingStatus,
+          decidedBy,
+          decidedAt: new Date().toISOString(),
+        },
         createdBy: decidedBy,
         updatedBy: decidedBy,
       })
       .returning();
+
+    await this.audit.record({
+      action: 'policy.standing.derived',
+      targetType: 'academic_standing',
+      targetId: row.id,
+      newState: {
+        standingStatus,
+        evaluationReason,
+        progressEvaluationId: evaluation.id,
+        programEnrollmentId: evaluation.programEnrollmentId,
+      },
+    });
     return row;
   }
 

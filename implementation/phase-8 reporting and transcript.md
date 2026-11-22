@@ -62,14 +62,15 @@ This phase must preserve the project-wide rules already established.
 ### 1. UUID-only primary keys
 All persistent tables in this phase must use UUID primary keys.
 
-### 2. Cross-database portability
-The model must remain portable across SQLite, MySQL, and PostgreSQL.
+### 2. Database target: PostgreSQL
+The platform targets PostgreSQL exclusively (decision recorded in `phase-1 domain boundaries.md` §3).
 
 This means:
 
-- keep output generation logic in the application layer
-- avoid database-engine-specific reporting procedures as the only way to generate official outputs
-- use portable document metadata and status vocabularies
+- output generation logic stays in application services; official documents are never assembled by database procedures
+- issued artifacts keep relational metadata plus a `jsonb` content snapshot frozen at issue time
+- document statuses and types remain constrained strings, not native enums
+- heavy generation runs in background jobs, not in the request transaction
 
 ### 3. Output records are not the primary source of truth
 Transcripts and reports must be derived from authoritative source domains.
@@ -537,12 +538,12 @@ These should be treated as non-negotiable.
 - permissions for generation, approval, and issuance must be explicit
 - reissue and revocation actions must be auditable
 
-## Portability-Safe Implementation Guidance
-Because SQLite, MySQL, and PostgreSQL are all targeted:
+## PostgreSQL Implementation Guidance
+PostgreSQL implementation guidance:
 
 - keep output generation logic in application services
-- avoid database-specific report-generation procedures as the only implementation path
-- store portable metadata for issued artifacts
+- assemble official outputs in application services, not database procedures
+- store artifact metadata relationally, with the frozen snapshot in `jsonb`
 - use background processing for heavy report generation where needed
 
 ## Suggested Implementation Order Within Phase 8
@@ -588,7 +589,7 @@ Do not proceed to Phase 9 until:
 - issuance versus generation is clearly separated where required
 - reproducibility and snapshot policy is documented
 - permission and approval rules are defined
-- portability and UUID rules are preserved
+- UUID rules and the PostgreSQL target are preserved
 - the model is credible for official institutional output control
 
 ## Recommended Next Action

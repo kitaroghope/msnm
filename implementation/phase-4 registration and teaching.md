@@ -60,14 +60,15 @@ This phase must preserve the project-wide decisions established earlier.
 ### 1. UUID-only primary keys
 All persistent tables in this phase must use UUID primary keys.
 
-### 2. Cross-database portability
-The model must remain portable across SQLite, MySQL, and PostgreSQL.
+### 2. Database target: PostgreSQL
+The platform targets PostgreSQL exclusively (decision recorded in `phase-1 domain boundaries.md` §3).
 
 This means:
 
-- avoid relying on database-specific triggers for registration logic
-- keep validation and workflow logic in the application layer
-- use portable status fields and controlled value vocabularies
+- validation and workflow logic stay in the application layer
+- registration guards (no duplicate active registration, capacity checks) are enforced with transactions plus unique constraints, not triggers
+- status fields and value vocabularies remain constrained strings, not native enums
+- attempt numbering and offering allocation use explicit application logic and the shared numbering service
 
 ### 3. Registration is transactional and auditable
 Registration and attempt history must be preserved and explainable.
@@ -725,18 +726,18 @@ These should be treated as non-negotiable.
 - prior attempts must not be overwritten by later attempts
 - repeat and retake semantics must be institutionally defined before implementation
 
-## Portability-Safe Implementation Guidance
-Because SQLite, MySQL, and PostgreSQL are all targeted:
+## PostgreSQL Implementation Guidance
+PostgreSQL implementation guidance:
 
 - keep registration validation logic in application services
 - keep timetable conflict logic in application services
 - avoid depending on database triggers for attempt numbering or offering allocation
-- keep role and status vocabularies portable through controlled strings or lookup references
+- keep role and status vocabularies constrained through strings or lookup references
 
 ## Suggested Implementation Order Within Phase 4
 Implement in the following sequence:
 
-1. `Lecturer`
+1. `Lecturer` (resolved as `StaffProfile` + a `TeachingAssignment` role — no separate table)
 2. `Venue`
 3. `CourseOffering`
 4. `TeachingAssignment`
@@ -794,7 +795,7 @@ Do not proceed to Phase 5 until:
 - retake and repeat handling is defined
 - lecturer assignment rules are documented
 - timetable and venue structures are defined
-- portability and UUID rules are preserved
+- UUID rules and the PostgreSQL target are preserved
 - the model is credible as the operational base for marks and results
 
 ## Recommended Next Action

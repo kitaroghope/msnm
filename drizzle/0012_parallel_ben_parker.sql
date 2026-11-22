@@ -1,0 +1,3 @@
+CREATE UNIQUE INDEX "course_attempts_student_unit_attempt_idx" ON "course_attempts" USING btree ("student_id","course_unit_id","attempt_number");--> statement-breakpoint
+CREATE UNIQUE INDEX "course_attempts_registration_idx" ON "course_attempts" USING btree ("course_registration_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "course_registrations_semester_unit_idx" ON "course_registrations" USING btree ("semester_registration_id","course_unit_id");

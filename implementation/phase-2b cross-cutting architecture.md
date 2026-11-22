@@ -297,13 +297,14 @@ When a student's course registration triggers billing (e.g., semester registrati
 - Notification dispatch
 - Report generation
 
-## Portability Guidance
-Because the platform targets SQLite, MySQL, and PostgreSQL:
+## Database Target Guidance
+Because PostgreSQL is the only target database (phase 1 §3):
 
 - keep workflow logic in the application layer
-- keep numbering logic database-agnostic
-- avoid database-specific security or job assumptions as the only implementation path
-- preserve portability in audit and document metadata tables
+- keep numbering logic in `NumberingService`, using atomic `ON CONFLICT` counter rows
+- avoid encoding security or job assumptions in the database
+- audit and document metadata may use `jsonb`, but relational fields stay relational
+- reserve database triggers for invariants that must hold regardless of application code
 
 ## Deliverables
 By the end of this phase, the project should have:

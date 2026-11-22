@@ -1,17 +1,30 @@
 import { Injectable, Inject, NotFoundException, BadRequestException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { randomUUID } from 'crypto';
 import { DRIZZLE } from '../../platform/database/database.module';
+import { NumberingService } from '../../platform/numbering/numbering.service';
+import { AuditService } from '../../platform/audit/audit.service';
 import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { FinanceContract, StudentBalanceSummary } from './contracts/finance.contract';
+import {
+  FinanceContract,
+  InvoiceStatusSummary,
+  PaymentSummary,
+  StudentBalanceSummary,
+  StudentStatementSummary,
+} from './contracts/finance.contract';
 import { PostPaymentDto, AllocatePaymentDto } from './dto/finance.dto';
+import { IDENTITY_CONTRACT, IdentityContract } from '../identity/contracts/identity.contract';
 
 type Db = NodePgDatabase<typeof schema>;
 
 @Injectable()
 export class PaymentsService implements FinanceContract {
-  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Db,
+    private readonly numbering: NumberingService,
+    private readonly audit: AuditService,
+    @Inject(IDENTITY_CONTRACT) private readonly identity: IdentityContract,
+  ) {}
 
   async getStudentBalance(studentId: string): Promise<StudentBalanceSummary> {
     const rows = await this.db.select().from(schema.invoices).where(eq(schema.invoices.studentId, studentId));
@@ -20,29 +33,109 @@ export class PaymentsService implements FinanceContract {
     return { studentId, totalOutstanding, hasOverdueInvoice };
   }
 
+  async listInvoiceStatuses(studentId: string): Promise<InvoiceStatusSummary[]> {
+    const rows = await this.db
+      .select({
+        id: schema.invoices.id,
+        invoiceNumber: schema.invoices.invoiceNumber,
+        semesterId: schema.invoices.semesterId,
+        invoiceStatus: schema.invoices.invoiceStatus,
+        currencyCode: schema.invoices.currencyCode,
+        totalAmount: schema.invoices.totalAmount,
+        outstandingAmount: schema.invoices.outstandingAmount,
+        invoiceDate: schema.invoices.invoiceDate,
+        dueDate: schema.invoices.dueDate,
+      })
+      .from(schema.invoices)
+      .where(eq(schema.invoices.studentId, studentId));
+    return rows;
+  }
+
+  /**
+   * Settlement position: what was billed, what has actually been received,
+   * and what is still owed — plus the documents behind each number, so the
+   * answer is auditable rather than a single derived total.
+   */
+  async getStudentStatement(studentId: string): Promise<StudentStatementSummary> {
+    const invoices = await this.listInvoiceStatuses(studentId);
+
+    const payments = await this.db
+      .select({
+        id: schema.payments.id,
+        paymentReference: schema.payments.paymentReference,
+        amount: schema.payments.amount,
+        currencyCode: schema.payments.currencyCode,
+        paymentMethod: schema.payments.paymentMethod,
+        paymentStatus: schema.payments.paymentStatus,
+        paymentDate: schema.payments.paymentDate,
+      })
+      .from(schema.payments)
+      .where(eq(schema.payments.studentId, studentId));
+
+    // Reversed and refunded money is not money received; pending is not either.
+    const settled: PaymentSummary[] = payments.filter((p) => p.paymentStatus === 'posted');
+
+    return {
+      studentId,
+      currencyCode: invoices[0]?.currencyCode ?? settled[0]?.currencyCode ?? 'UGX',
+      totalBilled: invoices.reduce((sum, i) => sum + i.totalAmount, 0),
+      totalPaid: settled.reduce((sum, p) => sum + p.amount, 0),
+      totalOutstanding: invoices.reduce((sum, i) => sum + i.outstandingAmount, 0),
+      overdueInvoiceCount: invoices.filter((i) => i.invoiceStatus === 'overdue').length,
+      invoices,
+      payments: settled,
+    };
+  }
+
   listInvoicesForStudent(studentId: string) {
     return this.db.select().from(schema.invoices).where(eq(schema.invoices.studentId, studentId));
   }
 
   /** Posted payments are immutable except through a controlled reversal — no update/delete path exposed here. */
   async postPayment(dto: PostPaymentDto, postedBy: string) {
-    const paymentReference = `PAY-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 4).toUpperCase()}`;
-    const [row] = await this.db
-      .insert(schema.payments)
-      .values({
-        studentId: dto.studentId,
-        paymentReference,
-        externalReference: dto.externalReference,
-        amount: dto.amount,
-        paymentMethod: dto.paymentMethod ?? 'cash',
-        paymentStatus: 'posted',
-        receivedBy: postedBy,
-        postedBy,
-        postedAt: new Date(),
-        notes: dto.notes,
-      })
-      .returning();
-    return row;
+    // Money must never be posted against a student id that resolves to nobody.
+    const student = await this.identity.getStudentSummary(dto.studentId);
+    if (!student) throw new NotFoundException('Student not found');
+
+    return this.db.transaction(async (tx) => {
+      const paymentReference = await this.numbering.next('payment', {}, tx);
+      const [row] = await tx
+        .insert(schema.payments)
+        .values({
+          studentId: dto.studentId,
+          paymentReference,
+          externalReference: dto.externalReference,
+          amount: dto.amount,
+          paymentMethod: dto.paymentMethod ?? 'cash',
+          paymentStatus: 'posted',
+          receivedBy: postedBy,
+          postedBy,
+          postedAt: new Date(),
+          notes: dto.notes,
+        })
+        .returning();
+
+      await this.audit.record(
+        {
+          action: 'finance.payment.posted',
+          targetType: 'payment',
+          targetId: row.id,
+          actorId: postedBy,
+          previousState: { paymentExisted: false },
+          newState: {
+            paymentReference,
+            studentId: row.studentId,
+            amount: row.amount,
+            paymentMethod: row.paymentMethod,
+            paymentStatus: row.paymentStatus,
+          },
+          reason: dto.notes,
+        },
+        tx,
+      );
+
+      return row;
+    });
   }
 
   /**
@@ -107,6 +200,25 @@ export class PaymentsService implements FinanceContract {
         .update(schema.invoices)
         .set({ outstandingAmount, invoiceStatus, updatedBy: allocatedBy })
         .where(eq(schema.invoices.id, item.invoiceId));
+
+      await this.audit.record(
+        {
+          action: 'finance.payment.allocated',
+          targetType: 'payment_allocation',
+          targetId: allocation.id,
+          actorId: allocatedBy,
+          previousState: { outstandingAmount: invoice.outstandingAmount, invoiceStatus: invoice.invoiceStatus },
+          newState: {
+            paymentId: allocation.paymentId,
+            invoiceId: item.invoiceId,
+            invoiceItemId: dto.invoiceItemId,
+            allocatedAmount: allocation.allocatedAmount,
+            outstandingAmount,
+            invoiceStatus,
+          },
+        },
+        tx,
+      );
 
       return allocation;
     });

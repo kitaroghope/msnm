@@ -1,9 +1,8 @@
 import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
-import { DepartmentsService, ProgramsService } from './departments.service';
+import { ProgramsService } from './departments.service';
 import { AcademicYearsService, SemestersService } from './academic-calendar.service';
 import { EnrollmentsService } from './enrollments.service';
 import {
-  CreateDepartmentDto,
   CreateProgramDto,
   CreateAcademicYearDto,
   CreateSemesterDto,
@@ -18,25 +17,11 @@ import { RequirePermission } from '../../platform/auth/decorators/require-permis
 @Controller()
 export class AcademicLifecycleController {
   constructor(
-    private readonly departments: DepartmentsService,
     private readonly programs: ProgramsService,
     private readonly academicYears: AcademicYearsService,
     private readonly semesters: SemestersService,
     private readonly enrollments: EnrollmentsService,
   ) {}
-
-  // ── Departments ───────────────────────────────────────────────────────
-  @RequirePermission('academic.structure.manage')
-  @Get('departments')
-  listDepartments() {
-    return this.departments.list();
-  }
-
-  @RequirePermission('academic.structure.manage')
-  @Post('departments')
-  createDepartment(@Body() dto: CreateDepartmentDto, @Req() req: any) {
-    return this.departments.create(dto, req.user.userId);
-  }
 
   // ── Programs ──────────────────────────────────────────────────────────
   @RequirePermission('academic.structure.manage')

@@ -28,6 +28,11 @@ export const applicants = pgTable('applicants', {
   phone: varchar('phone', { length: 30 }),
   gender: varchar('gender', { length: 20 }),
   dateOfBirth: date('date_of_birth'),
+  // Applicant category drives document requirements (e.g. study permit for
+  // international applicants). It is an applicant attribute, never a program
+  // attribute: every program admits both national and international students.
+  nationality: varchar('nationality', { length: 60 }),
+  applicantCategory: varchar('applicant_category', { length: 30 }).notNull().default('national'), // national|international|transfer|mature_entry|refugee|other
   status: varchar('status', { length: 30 }).notNull().default('draft'), // draft|active|submitted|under_review|admitted|rejected|deferred|converted_to_student|archived
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -61,17 +66,10 @@ export const applicationChoices = pgTable('application_choices', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const applicationDocuments = pgTable('application_documents', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  applicationId: uuid('application_id').notNull().references(() => applications.id),
-  documentType: varchar('document_type', { length: 60 }).notNull(),
-  fileReference: varchar('file_reference', { length: 500 }).notNull(),
-  verificationStatus: varchar('verification_status', { length: 20 }).notNull().default('pending'),
-  verifiedBy: uuid('verified_by'),
-  verifiedAt: timestamp('verified_at', { withTimezone: true }),
-  uploadedAt: timestamp('uploaded_at', { withTimezone: true }).notNull().defaultNow(),
-  deletedAt: timestamp('deleted_at', { withTimezone: true }),
-});
+// application_documents was replaced by the platform `documents` table (see
+// src/platform/documents/schema/documents.schema.ts). Its free-text
+// `document_type` column was exactly the hard-coding the catalogue removes; the
+// table never had a write path, so there is no data to migrate.
 
 export const admissionDecisions = pgTable('admission_decisions', {
   id: uuid('id').primaryKey().defaultRandom(),

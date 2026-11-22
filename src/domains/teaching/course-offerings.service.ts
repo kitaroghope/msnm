@@ -1,15 +1,32 @@
 import { Injectable, Inject, NotFoundException, ConflictException } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { CURRICULUM_CONTRACT, CurriculumContract } from '../curriculum/contracts/curriculum.contract';
 import { ACADEMIC_LIFECYCLE_CONTRACT, AcademicLifecycleContract } from '../academic-lifecycle/contracts/academic-lifecycle.contract';
 import { STAFF_CONTRACT, StaffContract } from '../../platform/auth/contracts/staff.contract';
-import { CourseOfferingSummary, CourseAttemptSummary, TeachingContract } from './contracts/teaching.contract';
+import { CourseOfferingSummary, CourseAttemptSummary, TeachingContract, AttemptOutcomeInput } from './contracts/teaching.contract';
 import { CreateCourseOfferingDto, CreateTeachingAssignmentDto, CreateTimetableSlotDto } from './dto/teaching.dto';
+import { AuditService } from '../../platform/audit/audit.service';
 
 type Db = NodePgDatabase<typeof schema>;
+
+/** `HH:MM` or `HH:MM:SS` → minutes since midnight, for overlap tests. */
+function timeToMinutes(value: string): number {
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+/**
+ * Two time ranges clash if one starts before the other ends and finishes after
+ * it starts. Compared as minutes, because the column may return `HH:MM:SS`
+ * while a DTO carries `HH:MM`, and string comparison would treat `09:00` and
+ * `09:00:00` as different instants.
+ */
+function timesOverlap(a: { startTime: string; endTime: string }, b: { startTime: string; endTime: string }): boolean {
+  return timeToMinutes(a.startTime) < timeToMinutes(b.endTime) && timeToMinutes(a.endTime) > timeToMinutes(b.startTime);
+}
 
 @Injectable()
 export class CourseOfferingsService implements TeachingContract {
@@ -17,6 +34,7 @@ export class CourseOfferingsService implements TeachingContract {
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(CURRICULUM_CONTRACT) private readonly curriculum: CurriculumContract,
     @Inject(ACADEMIC_LIFECYCLE_CONTRACT) private readonly academicLifecycle: AcademicLifecycleContract,
+    private readonly audit: AuditService,
   ) {}
 
   list() {
@@ -64,6 +82,36 @@ export class CourseOfferingsService implements TeachingContract {
     return rows.reduce((latest, r) => (r.attemptNumber > latest.attemptNumber ? r : latest));
   }
 
+  /**
+   * Records the outcome of an attempt. Assessment calls this when a result is
+   * approved, passing its transaction so the two commit together. Without it
+   * `attempt_status` never leaves `in_progress`, which would make the
+   * prerequisite check at registration unable to see a pass.
+   */
+  async recordAttemptOutcome(input: AttemptOutcomeInput, tx?: unknown): Promise<CourseAttemptSummary> {
+    const db = (tx as Db) ?? this.db;
+
+    const [row] = await db
+      .update(schema.courseAttempts)
+      .set({
+        attemptStatus: input.attemptStatus,
+        notes: input.notes ?? undefined,
+        updatedBy: input.updatedBy,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.courseAttempts.id, input.courseAttemptId))
+      .returning({
+        id: schema.courseAttempts.id,
+        studentId: schema.courseAttempts.studentId,
+        courseUnitId: schema.courseAttempts.courseUnitId,
+        courseOfferingId: schema.courseAttempts.courseOfferingId,
+        attemptNumber: schema.courseAttempts.attemptNumber,
+        attemptStatus: schema.courseAttempts.attemptStatus,
+      });
+    if (!row) throw new NotFoundException('Course attempt not found');
+    return row;
+  }
+
   async create(dto: CreateCourseOfferingDto, createdBy: string) {
     const courseUnit = await this.curriculum.getCourseUnitSummary(dto.courseUnitId);
     if (!courseUnit) throw new NotFoundException('Course unit not found');
@@ -75,6 +123,17 @@ export class CourseOfferingsService implements TeachingContract {
       .insert(schema.courseOfferings)
       .values({ ...dto, createdBy, updatedBy: createdBy })
       .returning();
+
+    await this.audit.record({
+      action: 'teaching.offering.created',
+      targetType: 'course_offering',
+      targetId: row.id,
+      newState: {
+        courseUnitId: dto.courseUnitId,
+        semesterId: dto.semesterId,
+        status: row.status,
+      },
+    });
     return row;
   }
 }
@@ -84,6 +143,7 @@ export class TeachingAssignmentsService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(STAFF_CONTRACT) private readonly staff: StaffContract,
+    private readonly audit: AuditService,
   ) {}
 
   async create(dto: CreateTeachingAssignmentDto, createdBy: string) {
@@ -97,6 +157,17 @@ export class TeachingAssignmentsService {
       .insert(schema.teachingAssignments)
       .values({ ...dto, createdBy, updatedBy: createdBy })
       .returning();
+
+    await this.audit.record({
+      action: 'teaching.assignment.created',
+      targetType: 'teaching_assignment',
+      targetId: row.id,
+      newState: {
+        courseOfferingId: dto.courseOfferingId,
+        staffProfileId: dto.staffProfileId,
+        assignmentRole: dto.assignmentRole ?? null,
+      },
+    });
     return row;
   }
 
@@ -107,21 +178,38 @@ export class TeachingAssignmentsService {
 
 @Injectable()
 export class TimetableSlotsService {
-  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Db,
+    private readonly audit: AuditService,
+  ) {}
 
   /**
-   * Conflict policy (Phase 4): venue double-booking in the same day/time
-   * window is a hard block for the first implementation.
+   * Conflict policy (Phase 4). Two hard blocks, because both are the same
+   * failure for students:
+   *
+   * - the venue is already booked in an overlapping window, and
+   * - a lecturer assigned to this offering is already teaching elsewhere then.
+   *
+   * The second one used to be missing, so one person could be timetabled in two
+   * rooms at once. Lecturers are derived from `teaching_assignments`, not from
+   * a column on the slot — an offering may have a lead and a co-lecturer, and
+   * every one of them is unavailable at the same time.
    */
   async create(dto: CreateTimetableSlotDto, createdBy: string) {
-    if (dto.startTime >= dto.endTime) throw new ConflictException('startTime must be before endTime');
+    if (timeToMinutes(dto.startTime) >= timeToMinutes(dto.endTime)) {
+      throw new ConflictException('startTime must be before endTime');
+    }
 
     const [offering] = await this.db.select().from(schema.courseOfferings).where(eq(schema.courseOfferings.id, dto.courseOfferingId)).limit(1);
     if (!offering) throw new NotFoundException('Course offering not found');
 
     if (dto.venueId) {
-      const conflicts = await this.db
-        .select({ id: schema.timetableSlots.id })
+      const sameDaySlots = await this.db
+        .select({
+          id: schema.timetableSlots.id,
+          startTime: schema.timetableSlots.startTime,
+          endTime: schema.timetableSlots.endTime,
+        })
         .from(schema.timetableSlots)
         .where(
           and(
@@ -130,14 +218,47 @@ export class TimetableSlotsService {
             eq(schema.timetableSlots.status, 'active'),
           ),
         );
-      const hasOverlap = conflicts.length > 0; // simple same-day check; time-range overlap left for a follow-up pass
-      if (hasOverlap) {
-        const detailed = await this.db
-          .select()
-          .from(schema.timetableSlots)
-          .where(and(eq(schema.timetableSlots.venueId, dto.venueId), eq(schema.timetableSlots.dayOfWeek, dto.dayOfWeek)));
-        const overlaps = detailed.some((s) => dto.startTime < s.endTime && dto.endTime > s.startTime);
-        if (overlaps) throw new ConflictException('Venue is already booked for an overlapping time on this day');
+      if (sameDaySlots.some((slot) => timesOverlap(dto, slot))) {
+        throw new ConflictException('Venue is already booked for an overlapping time on this day');
+      }
+    }
+
+    const assignments = await this.db
+      .select({ staffProfileId: schema.teachingAssignments.staffProfileId })
+      .from(schema.teachingAssignments)
+      .where(
+        and(
+          eq(schema.teachingAssignments.courseOfferingId, dto.courseOfferingId),
+          eq(schema.teachingAssignments.assignmentStatus, 'active'),
+        ),
+      );
+    const lecturerIds = assignments.map((a) => a.staffProfileId);
+
+    if (lecturerIds.length > 0) {
+      const lecturerSlots = await this.db
+        .select({
+          id: schema.timetableSlots.id,
+          startTime: schema.timetableSlots.startTime,
+          endTime: schema.timetableSlots.endTime,
+          staffProfileId: schema.teachingAssignments.staffProfileId,
+        })
+        .from(schema.timetableSlots)
+        .innerJoin(
+          schema.teachingAssignments,
+          eq(schema.teachingAssignments.courseOfferingId, schema.timetableSlots.courseOfferingId),
+        )
+        .where(
+          and(
+            inArray(schema.teachingAssignments.staffProfileId, lecturerIds),
+            eq(schema.teachingAssignments.assignmentStatus, 'active'),
+            eq(schema.timetableSlots.dayOfWeek, dto.dayOfWeek),
+            eq(schema.timetableSlots.status, 'active'),
+          ),
+        );
+      if (lecturerSlots.some((slot) => timesOverlap(dto, slot))) {
+        throw new ConflictException(
+          'A lecturer assigned to this offering is already teaching in an overlapping time slot on this day',
+        );
       }
     }
 
@@ -145,6 +266,19 @@ export class TimetableSlotsService {
       .insert(schema.timetableSlots)
       .values({ ...dto, createdBy, updatedBy: createdBy })
       .returning();
+
+    await this.audit.record({
+      action: 'teaching.timetable.created',
+      targetType: 'timetable_slot',
+      targetId: row.id,
+      newState: {
+        courseOfferingId: dto.courseOfferingId,
+        venueId: dto.venueId ?? null,
+        dayOfWeek: dto.dayOfWeek,
+        startTime: dto.startTime,
+        endTime: dto.endTime,
+      },
+    });
     return row;
   }
 

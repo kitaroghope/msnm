@@ -5,6 +5,10 @@
  * consistent schema. Never define a table here directly.
  */
 export * from '../../../platform/database/schema/auth.schema';
+export * from '../../../platform/audit/schema/audit.schema';
+export * from '../../../platform/numbering/schema/numbering.schema';
+export * from '../../../platform/documents/schema/documents.schema';
+export * from '../../../platform/approval/schema/approval.schema';
 export * from '../../../domains/identity/schema/identity.schema';
 export * from '../../../domains/academic-lifecycle/schema/academic-lifecycle.schema';
 export * from '../../../domains/admissions/schema/admissions.schema';

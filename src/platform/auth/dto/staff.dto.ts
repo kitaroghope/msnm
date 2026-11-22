@@ -1,4 +1,5 @@
-import { IsString, IsEmail, IsOptional, IsUUID, MinLength } from 'class-validator';
+import { IsString, IsEmail, IsOptional, IsUUID, MinLength, IsIn } from 'class-validator';
+import { SCOPE_TYPES, STAFF_ASSIGNMENT_TYPES } from '../../common/vocabularies';
 
 export class CreateStaffDto {
   @IsEmail()
@@ -34,7 +35,7 @@ export class AssignRoleDto {
   roleId!: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(SCOPE_TYPES)
   scopeType?: string;
 
   @IsOptional()
@@ -46,11 +47,11 @@ export class AssignStaffPositionDto {
   @IsUUID()
   staffProfileId!: string;
 
-  @IsString()
-  assignmentType!: string; // hod|dean|coordinator|lecturer|registrar...
+  @IsIn(STAFF_ASSIGNMENT_TYPES)
+  assignmentType!: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(SCOPE_TYPES)
   scopeType?: string;
 
   @IsOptional()

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "semester_registrations_one_active_idx" ON "semester_registrations" USING btree ("student_id","semester_id","program_enrollment_id") WHERE deleted_at IS NULL;

@@ -65,8 +65,8 @@ export class AssessmentController {
 
   @RequirePermission('assessment.mark.moderate')
   @Post('marks/:id/lock')
-  lockMark(@Param('id') id: string) {
-    return this.marks.lock(id);
+  lockMark(@Param('id') id: string, @Req() req: any) {
+    return this.marks.lock(id, req.user.userId);
   }
 
   // ── Results ───────────────────────────────────────────────────────────

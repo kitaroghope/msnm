@@ -1,10 +1,12 @@
-import { Injectable, Inject, BadRequestException } from '@nestjs/common';
+import { Injectable, Inject, BadRequestException, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { ASSESSMENT_CONTRACT, AssessmentContract } from '../assessment/contracts/assessment.contract';
+import { AuditService } from '../../platform/audit/audit.service';
 import { EvaluateProgressDto } from './dto/policy.dto';
+import { ACADEMIC_LIFECYCLE_CONTRACT, AcademicLifecycleContract } from '../academic-lifecycle/contracts/academic-lifecycle.contract';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -13,6 +15,8 @@ export class ProgressEvaluationsService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(ASSESSMENT_CONTRACT) private readonly assessment: AssessmentContract,
+    private readonly audit: AuditService,
+    @Inject(ACADEMIC_LIFECYCLE_CONTRACT) private readonly academicLifecycle: AcademicLifecycleContract,
   ) {}
 
   listForStudent(studentId: string) {
@@ -26,6 +30,12 @@ export class ProgressEvaluationsService {
    */
   async evaluate(dto: EvaluateProgressDto, evaluatedBy: string) {
     if (dto.courseAttemptIds.length === 0) throw new BadRequestException('At least one course attempt must be provided for evaluation');
+
+    const enrollment = await this.academicLifecycle.getProgramEnrollmentSummary(dto.programEnrollmentId);
+    if (!enrollment) throw new NotFoundException('Program enrollment not found');
+    if (enrollment.studentId !== dto.studentId) {
+      throw new BadRequestException('Program enrollment does not belong to this student');
+    }
 
     const outcomes = [];
     for (const attemptId of dto.courseAttemptIds) {
@@ -58,10 +68,40 @@ export class ProgressEvaluationsService {
         evaluationStatus,
         evaluationReason,
         resultSummary,
+        derivationContext: {
+          // The rule as applied, not as documented elsewhere: one failed
+          // attempt is still conditional progress; two or more requires a
+          // repeat.
+          thresholds: { failedForRepeat: 2 },
+          failedCount: failed.length,
+          attempts: outcomes.map((o) => ({
+            courseAttemptId: o.courseAttemptId,
+            courseUnitId: o.courseUnitId,
+            gradeCode: o.gradeCode,
+            resultStatus: o.resultStatus,
+          })),
+          outcome: evaluationStatus,
+          evaluatedBy,
+          evaluatedAt: new Date().toISOString(),
+        },
         createdBy: evaluatedBy,
         updatedBy: evaluatedBy,
       })
       .returning();
+
+    await this.audit.record({
+      action: 'policy.progress_evaluated',
+      targetType: 'progress_evaluation',
+      targetId: row.id,
+      newState: {
+        evaluationStatus,
+        evaluationReason,
+        resultSummary,
+        programEnrollmentId: dto.programEnrollmentId,
+        semesterId: dto.semesterId,
+        attemptsEvaluated: outcomes.length,
+      },
+    });
     return row;
   }
 }

@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, integer, boolean, timestamp, date, time, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, integer, boolean, timestamp, date, time, index, uniqueIndex } from 'drizzle-orm/pg-core';
 
 /**
  * Teaching and Delivery domain (Phase 4) — owns semester delivery: offerings,
@@ -131,6 +131,12 @@ export const courseRegistrations = pgTable(
   },
   (t) => ({
     studentSemesterIdx: index('course_registrations_student_semester_idx').on(t.studentId, t.semesterRegistrationId),
+    // The duplicate `register()` checks for. A read-then-write guard cannot
+    // stop two concurrent requests; this constraint can.
+    semesterUnitUnique: uniqueIndex('course_registrations_semester_unit_idx').on(
+      t.semesterRegistrationId,
+      t.courseUnitId,
+    ),
   }),
 );
 
@@ -158,5 +164,17 @@ export const courseAttempts = pgTable(
   },
   (t) => ({
     studentCourseIdx: index('course_attempts_student_course_idx').on(t.studentId, t.courseUnitId),
+    // Attempt history is academic truth (Phase 4): two attempts sharing a
+    // student, unit, and attempt number is corruption, not a nuisance. The
+    // number is computed as max+1 in application code, which two concurrent
+    // registrations can both pass.
+    studentUnitAttemptUnique: uniqueIndex('course_attempts_student_unit_attempt_idx').on(
+      t.studentId,
+      t.courseUnitId,
+      t.attemptNumber,
+    ),
+    // One attempt per registration: a repeat creates a new registration, and
+    // therefore a new attempt.
+    registrationUnique: uniqueIndex('course_attempts_registration_idx').on(t.courseRegistrationId),
   }),
 );

@@ -57,14 +57,15 @@ This phase must preserve the project-wide rules already established.
 ### 1. UUID-only primary keys
 All persistent tables in this phase must use UUID primary keys.
 
-### 2. Cross-database portability
-The model must remain portable across SQLite, MySQL, and PostgreSQL.
+### 2. Database target: PostgreSQL
+The platform targets PostgreSQL exclusively (decision recorded in `phase-1 domain boundaries.md` §3).
 
 This means:
 
-- avoid embedding grade calculation inside database-specific procedures
-- keep moderation, approval, and publication logic in the application layer
-- use portable statuses and controlled vocabularies
+- grade calculation stays in application services, never in stored procedures
+- moderation, approval, and publication logic stay in the application layer, inside transactions
+- statuses and vocabularies remain constrained strings, not native enums
+- uniqueness rules (one result per attempt, one moderated mark per component) are enforced by database constraints where they can be expressed exactly
 
 ### 3. Raw data and published outcomes must be separated
 Marks and final results are related, but they are not the same thing.
@@ -627,12 +628,12 @@ These should be treated as non-negotiable.
 - published or locked result states must not be casually editable
 - moderation and correction actions must be auditable
 
-## Portability-Safe Implementation Guidance
-Because SQLite, MySQL, and PostgreSQL are all targeted:
+## PostgreSQL Implementation Guidance
+PostgreSQL implementation guidance:
 
 - keep result computation logic in application services
-- avoid database-specific grade calculation procedures as the only source of truth
-- keep mark and result workflow behavior portable
+- compute grades in application services, never in stored procedures
+- keep mark and result workflow behaviour in application services
 - use controlled strings or lookup references for statuses
 
 ## Suggested Implementation Order Within Phase 5
@@ -693,7 +694,7 @@ Do not proceed to Phase 6 until:
 - grading rules are version-aware
 - moderation and correction governance is documented
 - publication workflow is explicit
-- portability and UUID rules are preserved
+- UUID rules and the PostgreSQL target are preserved
 - the model is credible as the source of truth for transcript and progression logic
 
 ## Recommended Next Action

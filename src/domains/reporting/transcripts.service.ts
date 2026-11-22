@@ -1,7 +1,8 @@
 import { Injectable, Inject, NotFoundException, BadRequestException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { randomUUID } from 'crypto';
 import { DRIZZLE } from '../../platform/database/database.module';
+import { NumberingService } from '../../platform/numbering/numbering.service';
+import { AuditService } from '../../platform/audit/audit.service';
 import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { IDENTITY_CONTRACT, IdentityContract } from '../identity/contracts/identity.contract';
@@ -31,6 +32,8 @@ export class TranscriptsService {
     @Inject(ASSESSMENT_CONTRACT) private readonly assessment: AssessmentContract,
     @Inject(FINANCE_CONTRACT) private readonly finance: FinanceContract,
     @Inject(POLICY_CONTRACT) private readonly policy: PolicyContract,
+    private readonly numbering: NumberingService,
+    private readonly audit: AuditService,
   ) {}
 
   private async assembleContent(studentId: string, programEnrollmentId: string) {
@@ -86,36 +89,74 @@ export class TranscriptsService {
     }
 
     const content = await this.assembleContent(dto.studentId, dto.programEnrollmentId);
-    const transcriptNumber = `TRX-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 4).toUpperCase()}`;
 
-    const [row] = await this.db
-      .insert(schema.transcripts)
-      .values({
-        studentId: dto.studentId,
-        programEnrollmentId: dto.programEnrollmentId,
-        transcriptNumber,
-        issueDate: new Date(),
-        transcriptStatus: 'issued',
-        generationMode: 'issued_snapshot',
-        issuedBy,
-        approvedBy: issuedBy,
-        approvedAt: new Date(),
-        contentSnapshot: content,
-        createdBy: issuedBy,
-        updatedBy: issuedBy,
-      })
-      .returning();
-    return row;
+    return this.db.transaction(async (tx) => {
+      const transcriptNumber = await this.numbering.next('transcript', {}, tx);
+      const [row] = await tx
+        .insert(schema.transcripts)
+        .values({
+          studentId: dto.studentId,
+          programEnrollmentId: dto.programEnrollmentId,
+          transcriptNumber,
+          issueDate: new Date(),
+          transcriptStatus: 'issued',
+          generationMode: 'issued_snapshot',
+          issuedBy,
+          approvedBy: issuedBy,
+          approvedAt: new Date(),
+          contentSnapshot: content,
+          createdBy: issuedBy,
+          updatedBy: issuedBy,
+        })
+        .returning();
+
+      await this.audit.record(
+        {
+          action: 'reporting.transcript.issued',
+          targetType: 'transcript',
+          targetId: row.id,
+          actorId: issuedBy,
+          previousState: { transcriptExisted: false },
+          newState: {
+            transcriptNumber,
+            studentId: row.studentId,
+            programEnrollmentId: row.programEnrollmentId,
+            transcriptStatus: row.transcriptStatus,
+          },
+        },
+        tx,
+      );
+
+      return row;
+    });
   }
 
   /** Revocation preserves the record (never deletes) — Phase 8's reissue/revocation guidance. */
   async revoke(id: string, reason: string, revokedBy: string) {
-    const [row] = await this.db
-      .update(schema.transcripts)
-      .set({ transcriptStatus: 'revoked', remarks: reason, updatedBy: revokedBy })
-      .where(eq(schema.transcripts.id, id))
-      .returning();
-    if (!row) throw new NotFoundException('Transcript not found');
-    return row;
+    const [existing] = await this.db.select().from(schema.transcripts).where(eq(schema.transcripts.id, id)).limit(1);
+    if (!existing) throw new NotFoundException('Transcript not found');
+
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(schema.transcripts)
+        .set({ transcriptStatus: 'revoked', remarks: reason, updatedBy: revokedBy })
+        .where(eq(schema.transcripts.id, id))
+        .returning();
+
+      await this.audit.record(
+        {
+          action: 'reporting.transcript.revoked',
+          targetType: 'transcript',
+          targetId: row.id,
+          actorId: revokedBy,
+          previousState: { transcriptStatus: existing.transcriptStatus, remarks: existing.remarks },
+          newState: { transcriptStatus: row.transcriptStatus, remarks: row.remarks },
+          reason,
+        },
+        tx,
+      );
+
+      return row;
+    });
   }
 }

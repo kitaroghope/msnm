@@ -1,4 +1,5 @@
 import { IsString, IsOptional, IsUUID, IsInt, IsDateString, IsIn, IsBoolean, Min } from 'class-validator';
+import { COURSE_LEVELS } from '../../../platform/common/vocabularies';
 
 export class CreateCourseUnitDto {
   @IsString()
@@ -21,7 +22,7 @@ export class CreateCourseUnitDto {
   contactHours?: number;
 
   @IsOptional()
-  @IsString()
+  @IsIn(COURSE_LEVELS)
   courseLevel?: string;
 }
 
@@ -129,4 +130,28 @@ export class AssignStudentCurriculumDto {
   @IsOptional()
   @IsString()
   assignmentReason?: string;
+}
+
+export class CreatePrerequisiteDto {
+  @IsUUID()
+  courseUnitId!: string;
+
+  @IsUUID()
+  prerequisiteCourseUnitId!: string;
+
+  @IsOptional()
+  @IsIn(['prerequisite', 'co_requisite'])
+  prerequisiteType?: string;
+
+  @IsOptional()
+  @IsString()
+  minimumGrade?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isMandatory?: boolean;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }

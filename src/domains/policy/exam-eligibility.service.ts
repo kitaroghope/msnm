@@ -5,7 +5,9 @@ import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { ACADEMIC_LIFECYCLE_CONTRACT, AcademicLifecycleContract } from '../academic-lifecycle/contracts/academic-lifecycle.contract';
 import { FINANCE_CONTRACT, FinanceContract } from '../finance/contracts/finance.contract';
+import { AuditService } from '../../platform/audit/audit.service';
 import { EvaluateExamEligibilityDto, OverrideExamEligibilityDto } from './dto/policy.dto';
+import { IDENTITY_CONTRACT, IdentityContract } from '../identity/contracts/identity.contract';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -21,6 +23,8 @@ export class ExamEligibilityService {
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(ACADEMIC_LIFECYCLE_CONTRACT) private readonly academicLifecycle: AcademicLifecycleContract,
     @Inject(FINANCE_CONTRACT) private readonly finance: FinanceContract,
+    private readonly audit: AuditService,
+    @Inject(IDENTITY_CONTRACT) private readonly identity: IdentityContract,
   ) {}
 
   listForStudent(studentId: string) {
@@ -31,11 +35,20 @@ export class ExamEligibilityService {
     const [rule] = await this.db.select().from(schema.examAccessRules).where(eq(schema.examAccessRules.id, dto.examAccessRuleId)).limit(1);
     if (!rule) throw new NotFoundException('Exam access rule not found');
 
+    const student = await this.identity.getStudentSummary(dto.studentId);
+    if (!student) throw new NotFoundException('Student not found');
+
     let eligibilityStatus: string;
     let evaluationReason: string;
+    // What the rule actually read, recorded alongside the outcome so the
+    // decision does not depend on today's data to be explained.
+    const inputs: Record<string, unknown> = {};
 
     if (rule.ruleType === 'finance_clearance') {
       const balance = await this.finance.getStudentBalance(dto.studentId);
+      inputs.totalOutstanding = balance.totalOutstanding;
+      inputs.hasOverdueInvoice = balance.hasOverdueInvoice;
+      inputs.threshold = 0;
       if (balance.totalOutstanding > 0) {
         eligibilityStatus = 'ineligible';
         evaluationReason = `Outstanding balance of ${balance.totalOutstanding} exceeds finance clearance requirement`;
@@ -45,6 +58,8 @@ export class ExamEligibilityService {
       }
     } else if (rule.ruleType === 'registration_required') {
       const regStatus = await this.academicLifecycle.isStudentActiveInSemester(dto.studentId, dto.semesterId);
+      inputs.isRegistered = regStatus?.isRegistered ?? false;
+      inputs.registrationStatus = regStatus?.status ?? null;
       if (!regStatus || !regStatus.isRegistered) {
         eligibilityStatus = 'ineligible';
         evaluationReason = `No approved semester registration found (status: ${regStatus?.status ?? 'none'})`;
@@ -66,15 +81,42 @@ export class ExamEligibilityService {
         examAccessRuleId: dto.examAccessRuleId,
         eligibilityStatus,
         evaluationReason,
+        derivationContext: {
+          rule: { id: rule.id, code: rule.code, ruleType: rule.ruleType, ruleScope: rule.ruleScope },
+          inputs,
+          outcome: eligibilityStatus,
+          evaluatedBy,
+          evaluatedAt: new Date().toISOString(),
+        },
         createdBy: evaluatedBy,
         updatedBy: evaluatedBy,
       })
       .returning();
+
+    await this.audit.record({
+      action: 'policy.exam_eligibility.evaluated',
+      targetType: 'exam_eligibility',
+      targetId: row.id,
+      newState: {
+        eligibilityStatus,
+        evaluationReason,
+        examAccessRuleId: dto.examAccessRuleId,
+        semesterId: dto.semesterId,
+        courseOfferingId: dto.courseOfferingId ?? null,
+      },
+    });
     return row;
   }
 
   /** Overrides must be explicitly reasoned and auditable (Phase 7) — never a silent status flip. */
   async override(id: string, dto: OverrideExamEligibilityDto, approvedBy: string) {
+    const [existing] = await this.db
+      .select()
+      .from(schema.examEligibility)
+      .where(eq(schema.examEligibility.id, id))
+      .limit(1);
+    if (!existing) throw new NotFoundException('Exam eligibility record not found');
+
     const [row] = await this.db
       .update(schema.examEligibility)
       .set({
@@ -88,6 +130,15 @@ export class ExamEligibilityService {
       .where(eq(schema.examEligibility.id, id))
       .returning();
     if (!row) throw new NotFoundException('Exam eligibility record not found');
+
+    await this.audit.record({
+      action: 'policy.exam_eligibility.overridden',
+      targetType: 'exam_eligibility',
+      targetId: row.id,
+      previousState: { eligibilityStatus: existing.eligibilityStatus, isOverride: existing.isOverride },
+      newState: { eligibilityStatus: row.eligibilityStatus, overrideReason: dto.overrideReason },
+      reason: dto.overrideReason,
+    });
     return row;
   }
 }

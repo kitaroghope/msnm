@@ -71,28 +71,30 @@ This means:
 This phase must inherit the same project-wide rules already established.
 
 ### 1. UUID-only primary keys
-All persistent tables must use UUID primary keys.
+All entity tables must use UUID primary keys.
 
 Rules:
 
-- no integer primary keys
-- UUID generation should occur in the application layer
+- no integer primary keys on entity tables
+- the only non-UUID keys are dedicated counter rows (`student_number_sequences`, `number_sequences`), which identify a sequence, not an entity
+- UUIDs are supplied by the PostgreSQL column default (`gen_random_uuid()`); application code may also generate one explicitly where it needs the id before insert
 - external APIs should expose UUIDs consistently
 - human-readable application references or applicant numbers should be separate business identifiers
 
-### 2. Cross-database portability
-The design must support:
+### 2. Database target: PostgreSQL
+The platform targets PostgreSQL exclusively. This decision is recorded in
+`phase-1 domain boundaries.md` §3, and it permits:
 
-- SQLite
-- MySQL
-- PostgreSQL
+- native `jsonb` for JSON state and snapshots
+- `gen_random_uuid()` column defaults
+- `ON CONFLICT ... DO UPDATE` for race-free counter increments
+- PL/pgSQL triggers where an invariant must hold regardless of application discipline (e.g. append-only audit rows)
 
-This means:
+It also means:
 
-- avoid vendor-specific enums as the only status mechanism
-- avoid using database-specific UUID defaults as the only generation strategy
-- keep workflow and business logic in the application layer
-- avoid stored procedures or triggers for core admissions logic
+- vendor-neutral enum avoidance is retained as a design style, not a portability requirement — statuses remain constrained strings
+- workflow and business logic still live in the application layer; the database enforces structural invariants, not policy
+- migrations are written and tested for PostgreSQL only
 
 ### 3. Clear identity separation
 The platform must distinguish clearly between:
@@ -427,7 +429,7 @@ This phase should define:
 - whether numbering is sequential, date-based, department-based, or opaque
 
 Important guidance:
-Keep numbering logic in the application layer or dedicated service layer, not inside vendor-specific database triggers.
+Keep numbering logic in the application service layer (a shared numbering service), not inside database triggers.
 
 ## 2. Document and Attachment Strategy
 Admissions depends heavily on documents.
@@ -605,14 +607,14 @@ These should be treated as baseline protections.
 - no student conversion without a valid approved admissions outcome
 - no duplicate conversion of one admissions outcome into multiple student records
 
-## Portability-Safe Implementation Guidance
-Because the platform must support SQLite, MySQL, and PostgreSQL:
+## PostgreSQL Implementation Guidance
+Because PostgreSQL is the only target database:
 
-- use application-generated UUIDs everywhere
-- avoid vendor-specific enum and trigger dependence
-- use constrained strings or lookup tables for statuses
-- keep document metadata relational and portable
+- use UUID primary keys on entity tables, with `gen_random_uuid()` as the default
+- use constrained strings or lookup tables for statuses rather than native enums
+- keep document metadata relational; file content lives in managed storage
 - keep workflow enforcement in application services
+- use database triggers only for invariants that must survive a misbehaving application (audit immutability), never as the home of admissions logic
 
 ## Recommended Implementation Order
 If this phase is ever implemented physically, the sequence should be:
@@ -647,7 +649,7 @@ Do not consider the pre-academic architecture complete until:
 - user and access-control foundations are acknowledged
 - document strategy is defined
 - conversion into `Student` is controlled and auditable
-- UUID and portability rules are preserved
+- UUID rules and the PostgreSQL target are preserved
 
 ## Recommended Next Action
 Phase 0 now provides the missing predecessor to the academic model.

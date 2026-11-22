@@ -1,11 +1,15 @@
 import { Module } from '@nestjs/common';
 import { StudentsService } from './students.service';
+import { DepartmentsService } from './departments.service';
+import { IdentityController } from './identity.controller';
 import { GenerateStudentNumberAction } from './actions/generate-student-number.action';
 import { IDENTITY_CONTRACT } from './contracts/identity.contract';
 
 @Module({
+  controllers: [IdentityController],
   providers: [
     StudentsService,
+    DepartmentsService,
     GenerateStudentNumberAction,
     { provide: IDENTITY_CONTRACT, useExisting: StudentsService },
   ],

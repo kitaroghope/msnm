@@ -10,7 +10,7 @@ The phase files define what the system should become. This roadmap defines:
 - what depends on what
 - how to move from architecture into delivery without losing control
 
-This roadmap assumes the system will be implemented as a modular monolith with UUID-only identifiers and support planned for SQLite, MySQL, and PostgreSQL.
+This roadmap assumes the system will be implemented as a modular monolith with UUID-only identifiers on PostgreSQL (the single target database — see `phase-1 domain boundaries.md` §3).
 
 ## Roadmap Principles
 
@@ -97,7 +97,7 @@ Establish the engineering and operational base before domain implementation begi
 - application framework and module layout
 - migration tooling
 - ORM or data-access strategy
-- UUID generation strategy in application layer
+- UUID strategy (PostgreSQL `gen_random_uuid()` default; application-generated where the id is needed before insert)
 - production database default
 - queue/background job strategy
 
@@ -494,7 +494,7 @@ This split works best if the system remains a modular monolith and ownership bou
 Before closing any milestone, confirm:
 
 - UUID rules are preserved
-- portability assumptions are not broken
+- the PostgreSQL target and its documented consequences are respected
 - migrations are reviewable
 - auditability is present
 - permissions are explicit

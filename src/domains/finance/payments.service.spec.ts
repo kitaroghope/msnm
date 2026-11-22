@@ -45,7 +45,7 @@ describe('PaymentsService.allocate', () => {
       itemAllocations: [],
     });
 
-    const service = new PaymentsService(db);
+    const service = new PaymentsService(db, {} as any, { record: jest.fn() } as any, { getStudentSummary: jest.fn(async () => ({ id: 'student-1' })) } as any);
 
     await expect(
       service.allocate({ paymentId: 'pay-1', invoiceItemId: 'item-1', amount: 200_000 }, 'staff-1'),
@@ -60,7 +60,7 @@ describe('PaymentsService.allocate', () => {
       itemAllocations: [{ allocatedAmount: 1_400_000 }], // item nearly fully covered already
     });
 
-    const service = new PaymentsService(db);
+    const service = new PaymentsService(db, {} as any, { record: jest.fn() } as any, { getStudentSummary: jest.fn(async () => ({ id: 'student-1' })) } as any);
 
     await expect(
       service.allocate({ paymentId: 'pay-1', invoiceItemId: 'item-1', amount: 200_000 }, 'staff-1'),
@@ -74,7 +74,7 @@ describe('PaymentsService.allocate', () => {
       transaction: jest.fn(),
     };
 
-    const service = new PaymentsService(db);
+    const service = new PaymentsService(db, {} as any, { record: jest.fn() } as any, { getStudentSummary: jest.fn(async () => ({ id: 'student-1' })) } as any);
 
     await expect(
       service.allocate({ paymentId: 'missing', invoiceItemId: 'item-1', amount: 100 }, 'staff-1'),

@@ -1,6 +1,8 @@
 import { Injectable, Inject, BadRequestException, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
+import { AuditService } from '../../platform/audit/audit.service';
+import { APPROVAL_CONTRACT, ApprovalContract } from '../../platform/approval/contracts/approval.contract';
 import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { TEACHING_CONTRACT, TeachingContract } from '../teaching/contracts/teaching.contract';
@@ -14,6 +16,8 @@ export class ResultsService implements AssessmentContract {
   constructor(
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(TEACHING_CONTRACT) private readonly teaching: TeachingContract,
+    private readonly audit: AuditService,
+    @Inject(APPROVAL_CONTRACT) private readonly approvals: ApprovalContract,
   ) {}
 
   async getPublishedResult(courseAttemptId: string): Promise<PublishedResultSummary | null> {
@@ -80,26 +84,66 @@ export class ResultsService implements AssessmentContract {
       weightedTotal += (effectiveMark / component.maximumMark) * component.weightPercentage;
     }
 
-    const [row] = await this.db
-      .insert(schema.results)
-      .values({
-        courseAttemptId: dto.courseAttemptId,
-        studentId: attempt.studentId,
-        courseUnitId: attempt.courseUnitId,
-        gradingRuleId: dto.gradingRuleId,
-        rawTotalMark: rawTotal,
-        finalMark: weightedTotal,
-        gradeCode: dto.gradeCode,
-        gradePoint: dto.gradePoint,
-        resultStatus: dto.resultStatus,
-        publicationStatus: 'approved',
-        approvedBy,
-        approvedAt: new Date(),
-        createdBy: approvedBy,
-        updatedBy: approvedBy,
-      })
-      .returning();
-    return row;
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(schema.results)
+        .values({
+          courseAttemptId: dto.courseAttemptId,
+          studentId: attempt.studentId,
+          courseUnitId: attempt.courseUnitId,
+          gradingRuleId: dto.gradingRuleId,
+          rawTotalMark: rawTotal,
+          finalMark: weightedTotal,
+          gradeCode: dto.gradeCode,
+          gradePoint: dto.gradePoint,
+          resultStatus: dto.resultStatus,
+          publicationStatus: 'approved',
+          approvedBy,
+          approvedAt: new Date(),
+          createdBy: approvedBy,
+          updatedBy: approvedBy,
+        })
+        .returning();
+
+      // The result decides the attempt's outcome, but `course_attempts` is a
+      // Teaching table — so report it through the contract, inside this
+      // transaction, instead of writing another domain's row.
+      await this.teaching.recordAttemptOutcome(
+        {
+          courseAttemptId: row.courseAttemptId,
+          attemptStatus: row.resultStatus === 'passed' ? 'passed' : 'failed',
+          updatedBy: approvedBy,
+        },
+        tx,
+      );
+
+      await this.approvals.decide({
+        targetType: 'result',
+        targetId: row.id,
+        decision: 'approved',
+        decidedBy: approvedBy,
+      });
+
+      await this.audit.record(
+        {
+          action: 'assessment.result.approved',
+          targetType: 'result',
+          targetId: row.id,
+          actorId: approvedBy,
+          previousState: { resultExisted: false },
+          newState: {
+            courseAttemptId: row.courseAttemptId,
+            finalMark: row.finalMark,
+            gradeCode: row.gradeCode,
+            resultStatus: row.resultStatus,
+            publicationStatus: row.publicationStatus,
+          },
+        },
+        tx,
+      );
+
+      return row;
+    });
   }
 
   /** Publication is a distinct governed event (Phase 5) — approval alone does not make a result visible. */
@@ -108,11 +152,26 @@ export class ResultsService implements AssessmentContract {
     if (!existing) throw new NotFoundException('Result not found for this attempt');
     if (existing.publicationStatus !== 'approved') throw new BadRequestException('Result must be approved before publishing');
 
-    const [row] = await this.db
-      .update(schema.results)
-      .set({ publicationStatus: 'published', publishedBy, publishedAt: new Date(), updatedBy: publishedBy })
-      .where(eq(schema.results.courseAttemptId, courseAttemptId))
-      .returning();
-    return row;
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(schema.results)
+        .set({ publicationStatus: 'published', publishedBy, publishedAt: new Date(), updatedBy: publishedBy })
+        .where(eq(schema.results.courseAttemptId, courseAttemptId))
+        .returning();
+
+      await this.audit.record(
+        {
+          action: 'assessment.result.published',
+          targetType: 'result',
+          targetId: row.id,
+          actorId: publishedBy,
+          previousState: { publicationStatus: existing.publicationStatus },
+          newState: { publicationStatus: row.publicationStatus },
+        },
+        tx,
+      );
+
+      return row;
+    });
   }
 }

@@ -1,93 +1,191 @@
 # MSNM — Mulago Nursing School Management System
 
 ## Stack
-- **Framework**: Laravel 12 + Inertia.js + Vue 3 + Bootstrap 5 (CDN)
-- **PHP**: 8.2 via XAMPP (`C:\xampp\php\php.exe`)
-- **DB**: SQLite (local dev) / MySQL (production on Hostinger)
-- **Auth**: Breeze (Inertia, session-based)
-- **Keys**: UUID primary keys via `HasUuids` trait on all models
-- **RBAC**: Custom (no Spatie). `HasRoles` trait on `User` model with `hasRole()`, `hasPermission()`, `assignRole()`, `removeRole()`
+- **NestJS 11** (TypeScript) — modular monolith, one module per business domain
+- **Drizzle ORM** + **Postgres** via `pg` (`node-postgres`); `DATABASE_URL` can point
+  at Neon, localhost, RDS, Supabase, or any other Postgres host
+- **JWT** access tokens + rotating, device-scoped refresh tokens
+- **BullMQ** (Redis) for background jobs — scaffolded, not yet wired to Redis
+- **Jest** for unit tests; optional e2e suite against a separate test database
 
-## Local vs Production Setup
+> This file previously described a Laravel/Inertia/Vue version of the project.
+> That prototype was replaced by this NestJS rebuild; the planning documents in
+> `implementation/` are still the source of truth for scope.
 
-The project is structured for **two different URL layouts**:
+## Layout
 
-### Localhost (XAMPP) — `C:\xampp\htdocs\msnm\`
-- Project lives in subdirectory of web root
-- URL: `http://localhost/msnm/public/login`  (note: `/public/` in URL)
-- Root `.htaccess` is a **no-op** (just a comment) — do NOT add rewrite rules
-- Vite base: `/msnm/public/build/`
-- `.env`: `APP_URL=http://localhost/msnm/public`
+```
+src/
+  main.ts                    bootstrap, helmet, CORS, global prefix /api/v1
+  app.module.ts              module graph, config validation, request middleware
+  platform/
+    auth/                    login, JWT strategy, RBAC (roles, permissions, staff)
+    audit/                   append-only audit log + request context
+    numbering/               shared business-identifier generator
+    config/                  environment validation
+    database/                pool, drizzle client, schema index, migrate, seed
+    common/filters/          global exception filter
+  domains/                   identity → admissions → academic-lifecycle →
+                             curriculum → teaching → assessment → finance →
+                             policy → reporting
+drizzle/                     reviewable SQL migrations + snapshots
+test/                        e2e suite (jest-e2e.json)
+implementation/              phase plans and the execution roadmap
+```
 
-### Production (Shared Hosting) — `~/public_html/`
-- Web root = project root
-- URL: `http://yourdomain.com/login`  (clean, no `/public/`)
-- Rename `.htaccess.production` → `.htaccess` at project root
-- Vite base: `/build/`
-- `.env`: `APP_URL=http://yourdomain.com`
-- Build command: `VITE_BASE=/build/ npm run build`  (or set in .env)
+## Architecture rules
+1. **Domain-per-folder** under `src/domains/*`, matching
+   `implementation/phase-1 domain boundaries.md`. Dependencies flow one way:
+   Identity → Academic Lifecycle → Curriculum → Teaching → Assessment → Finance
+   → Policy → Reporting.
+2. **One model per table, owned by exactly one domain.** Other domains never import
+   another domain's Drizzle table — they depend on that domain's
+   `contracts/*.ts` interface.
+3. **Services own their domain's read/query surface; `actions/` hold discrete
+   business operations** (`domains/*/actions/*.ts` — conversion, invoice
+   generation, student numbering). Write paths run inside a DB transaction.
+4. **`platform/` holds cross-cutting concerns** — auth, audit, numbering, config,
+   database. `AuditService` and `NumberingService` are provided by `@Global()`
+   modules, so domains inject them without importing the module.
+5. **Soft delete** (`deletedAt`) where deletion is allowed. High-trust records
+   (Result, Payment, Invoice, GraduationDecision, audit rows) are never deleted —
+   status/archival only.
 
-**Why this matters:** A pure `.htaccess` rewrite from `^/(.*)$` → `public/$1` works on shared hosting because the project root IS the web root. On XAMPP it would break Laravel's URL detection (SCRIPT_NAME ends up `/msnm/public/index.php` while REQUEST_URI is `/msnm/login` — these don't share a prefix so route resolution fails). The two-environment split keeps both scenarios clean.
+## Platform services
 
-## Key Files
+### Audit (`src/platform/audit`)
+- `AuditService.record(event, tx?)` — pass the active transaction so the trail and
+  the business write commit/roll back together.
+- `recordAfterCommit(...)` — for writes committed by another domain; logs instead
+  of throwing.
+- `recordJob(...)` / `recordSystem(...)` — attribution for background/automatic work.
+- `RequestContextMiddleware` fills `requestId`, `ipAddress`, `userAgent` via
+  `AsyncLocalStorage`; nothing needs to be threaded through service signatures.
+- `audit_logs` is append-only: a database trigger rejects UPDATE/DELETE/TRUNCATE.
+  Never add an update/delete path. Read via `GET /api/v1/audit-logs`
+  (`platform.audit.view`).
+- Any new high-trust action must emit an audit row. Actions already covered:
+  admissions application/decision/offer/acceptance/conversion, program
+  enrollment, semester registration create/approve, course registration
+  create/approve, course offering/assignment/timetable creation, curriculum
+  version publish, curriculum requirement create, curriculum assignment
+  transitions, mark entry/correction/moderation/lock, result approval and
+  publication, exam eligibility evaluation and override, progress evaluation,
+  academic standing derivation, graduation evaluation and approval, invoice
+  generation, payment posting/allocation, transcript issue/revoke, document
+  upload/verification/rejection/waiver, document catalogue changes,
+  prerequisite create/remove, approval request/decision, role and
+  staff-position grants.
 
-### Database
-- `database/migrations/` — all tables
-- `database/seeders/ApplicantSeeder.php` — 10 seeded applicants + 1 published form (18 fields)
-- Models: `Applicant`, `ApplicationForm`, `FormField`, `AdmissionCycle`, `StaffProfile`, `Role`, `Permission`, `User`
+### Numbering (`src/platform/numbering`)
+- Declare new identifiers in `number-formats.ts`; never invent a
+  `Date.now() + random` reference.
+- `numbering.next('invoice', {}, tx)` returns e.g. `INV/2026/000001`. Call it inside
+  the same transaction as the insert that stores it.
+- Counters live in `number_sequences`; the increment is a single atomic statement.
 
-### Controllers
-- `app/Http/Controllers/AdmissionCycleController.php`
-- `app/Http/Controllers/ApplicantController.php`
-- `app/Http/Controllers/FormBuilderController.php`
-- `app/Http/Controllers/StaffController.php`
-- `app/Http/Controllers/RoleController.php`
-- `app/Http/Controllers/PermissionController.php`
+### Approval (`src/platform/approval`)
+- The one approval pattern (Phase 1 §2). A domain's `approve()` keeps its own
+  business status, then calls `approvals.decide({ targetType, targetId,
+  decision, decidedBy, decisionReason? })`.
+- `approval_requests` is the institution-wide record: one open request per
+  governed object (partial unique index), decided rows accumulate as history.
+- A rejection must carry a reason — enforced in the service and by a CHECK
+  constraint.
+- `GET /api/v1/approvals?targetType=…` is the shared pending queue
+  (`platform.approvals.view`).
+- Do not add a second approval table. New governed actions get a `targetType`.
 
-### Routes (web.php)
-- `/cycles` — 4 routes (index, create, store, edit, update, destroy)
-- `/applicants` — 3 routes (index, show, update)
-- `/forms` — 8 routes (index, create, store, show, builder, addField, updateFields, deleteField, reorderFields, togglePublish)
-- `/staff` — 6 routes
-- `/settings/roles` + `/settings/permissions` — 9 routes
-- API: `GET /api/roles`, `GET /api/permissions`
+### Documents (`src/platform/documents`)
+- The catalogue is **data, not code**: `document_equivalence_groups` (e.g. the
+  UACE/A-level group), `document_types`, `document_requirements`, `documents`,
+  `document_waivers`. Never enumerate qualifications in TypeScript — add rows.
+- Requirement scoping uses independent nullable dimensions (cycle, program,
+  applicant category); `NULL` means "any", so rules compose for national and
+  international applicants without a combined tuple.
+- Gates (`blocks_decision`, `blocks_conversion`) are per requirement and default
+  `false`. `ApplicationDocumentsService.assertMayDecide()` /
+  `assertMayConvert()` are the only enforcement points.
+- Storage goes through `DocumentStorage` (`DOCUMENT_STORAGE_DRIVER=local` today);
+  uploads are checksum-verified on download.
+- Upload/verify/reject/waive and catalogue changes all emit audit rows.
 
-### Vue Pages (`resources/js/Pages/`)
-- All pages use globally registered components from `resources/js/Components/`
-- Components auto-imported via `import.meta.glob('./Components/*.vue')` in `app.js`
-- **No manual import needed** — filename is the component name
+### Config (`src/platform/config`)
+- `validateEnv` runs before providers are built and reports all problems at once.
+- Add new variables there (and to `.env.example`) so bad deploys fail at boot.
+- `db:migrate` and `db:seed` run the same validation via `loadValidatedEnv()`.
 
-### Component Library (`resources/js/Components/`)
-All 21 components: Alert, Avatar, Badge, Button, Card, ConfirmDialog, DataTable, DetailPage, Dropdown, EmptyState, FileUpload, FilterBar, FormCheckbox, FormInput, FormSelect, FormTextarea, ListPage, Modal, Pagination, SectionHeader, StatCard, StatusChip, Tabs
-
-### Composables (`resources/js/Composables/`)
-- `useFilters` — consistent filter state + URL sync for index pages. Pass defaults, route name, get back `filterForm`, `applyFilters`, `clearFilters`, `hasActiveFilters`.
-- `useDateFormat` — `formatDate`, `formatDateTime`, `toInputValue` in one place. Used everywhere instead of inline date formatting.
-- `useStatusCounts` — compute status counts from a data array. Returns `counts`, `total`, `percentage`, label maps.
-
-### Page Layout Wrappers
-- `ListPage` — wraps SectionHeader + optional stats row + filter card + DataTable. Drop in columns + data, everything else slots.
-- `DetailPage` — wraps SectionHeader + two-column row layout with optional sidebar.
-
-### Auth
-- `AuthenticatedSessionController` + `RegisteredUserController` use `redirect()->to(route('x', [], false))` — not `redirect()->route()`
-- Login: `admin@msnm.test` / `password` (seeded with admin role)
-
-### Tests
-- `vendor/bin/phpunit` — 54 tests, all passing
-- Run after any backend changes
-
-## Current Status
-- ✅ Phase 0: Auth, RBAC, staff profiles, admission cycles
-- ✅ Phase 1: Applicants, application forms, form builder
-- ✅ Component library: 21 reusable components + 3 composables + 2 page layout wrappers
-- 🔜 Phase 2: Application submission flow, review & shortlisting, decision & notifications
+## Commands
+- `npm run start:dev` — hot reload
+- `npm run db:generate` — generate a migration from schema changes
+- `npm run db:migrate` — apply migrations
+- `npm run db:seed` — idempotent RBAC + admin bootstrap (re-run after adding permissions)
+- `npm test` — unit suite, mocked DB, no live database needed
+- `npm run test:e2e` — needs a separate migrated `TEST_DATABASE_URL`; skipped otherwise
+- `npm run lint` / `npm run format`
 
 ## Conventions
-- Use `useForm` from `@inertiajs/vue3` for all form submissions
-- Status chips via `<StatusChip :status="value" />` — auto humanizes label, never raw badges
-- Tables via `<DataTable>` with `#cell-{key}` named slots — no raw `<table>` markup
-- Modals via `<Modal v-model="isOpen">` — no raw Bootstrap modal markup
-- All Vue pages import `Layout` from `@/Layouts/AppLayout.vue`
-- Date formatting: use `useDateFormat()` composable — never inline `new Date()...`
-- Filters: use `useFilters()` composable — never manually sync filter state
+- DTO validation with `class-validator`; global `ValidationPipe` has `whitelist: true`.
+- Controllers get the actor from `req.user.userId` (JWT strategy sets it) and pass
+  it explicitly into the service — never read it from ambient state for business
+  attribution (audit metadata is the exception).
+- New permissions must be added to `PERMISSIONS` in
+  `src/platform/database/seed.ts`, then `npm run db:seed` run.
+- Duplicates that matter are enforced by a unique index, not only by a
+  read-then-write guard; the service then maps `23505` to a `ConflictException`
+  so a lost race is a clean 409 with the half-written row rolled back.
+- Closed vocabularies live in `src/platform/common/vocabularies.ts` and are
+  validated with `@IsIn`. Genuinely open text (notes, reasons) stays free text.
+- Unit-test the guards that protect money, results, and identity
+  (`*.spec.ts` next to the service) — and test the refusal, not just the happy
+  path: a guard with only a success test is not a tested guard.
+- Keep migrations reviewable; custom SQL (triggers, backfills) is appended to the
+  generated file before the journal entry is committed.
+
+## Decisions recorded in the phase docs
+
+The phase documents in `implementation/` are the specification. Where the
+implementation deliberately departs from an earlier draft, the docs were updated
+rather than left contradictory. These are decided, not open questions — do not
+"fix" the code back toward an older doc revision:
+
+1. **PostgreSQL is the only target database.** Phase 0 §2 and phase 1 §3 record
+   why SQLite/MySQL portability was dropped: `jsonb`, `gen_random_uuid()` defaults
+   on 57 tables, `ON CONFLICT`, transactional DDL, and PL/pgSQL triggers. Host
+   portability (Neon/localhost/RDS/Supabase) is retained; engine portability is not.
+2. **UUIDs default in the database.** Phase 0 §1 and phase 2 "Primary Keys" state
+   that entity tables use `gen_random_uuid()`; application code generates an id
+   itself only when it must reference the row before insert.
+3. **No `Lecturer` table.** Lecturers are `staff_profiles` + `staff_assignments`
+   (`assignmentType = lecturer`), referenced by `teaching_assignments`. Phase 1's
+   object list says so explicitly.
+4. **`CourseRegistration` and `CourseAttempt` live in Teaching.** Phase 1 assigns
+   both to Teaching and Delivery with a rationale note; the comment above
+   `courseRegistrations` in `teaching.schema.ts` gives the structural reason.
+5. **`Prerequisite` is built; six Phase-1 objects are not:** `Prerequisite` is
+   `course_unit_prerequisites` (Curriculum-owned, enforced at registration).
+   Still open: `CurriculumTransition`, `CourseUnitReplacement`,
+   `CourseUnitEquivalence`, `Specialization`, `StudentSpecialization`,
+   `Lecturer` (as a table). Phase 1's "Implementation status of the object set"
+   lists them; the roadmap defers most as optional scope.
+
+## Known divergences (open)
+
+1. **Notifications were never built.** There is no notifications module and no
+   delivery log. Phase 0/1 treat this as a platform concern; nothing emits or
+   records a message to an applicant, student, or staff member.
+
+Resolved since this file was first written: applicant→student conversion is now
+one transaction (Identity writes the student through the caller's transaction),
+and the document foundation is a data-driven catalogue with upload, verification,
+waiver, and gating (`src/platform/documents`).
+
+## Current status
+- ✅ Milestones 0–7: platform foundation, admissions/identity, curriculum,
+  registration/teaching, assessment/results, finance, policy, reporting
+- ✅ Phase-1 gap audit closed: G1–G12 all resolved
+  (`implementation/phase-1 gap audit.md`); notifications are the only open
+  divergence
+- ✅ Milestone 0 baselines: audit trail, numbering, env validation, test harness
+- 🔜 Milestone 8: hardening and rollout (CI, staging, backups, log shipping,
+  Redis provisioning, test-DB provisioning)

@@ -125,7 +125,7 @@ Objects:
 
 - `Student`
 - `Department`
-- `Lecturer`
+- `Lecturer` (represented through `StaffProfile` + `StaffAssignment`; no separate table)
 
 Important note:
 This domain does not replace the pre-academic identity objects from Phase 0 such as `Applicant`, `User`, or `StaffProfile`. It begins at the academic identity boundary.
@@ -184,6 +184,8 @@ Primary responsibility:
 
 Objects:
 
+- `CourseRegistration`
+- `CourseAttempt`
 - `CourseOffering`
 - `TeachingAssignment`
 - `Venue`
@@ -201,15 +203,15 @@ Primary responsibility:
 
 Objects:
 
-- `CourseRegistration`
-- `CourseAttempt`
 - `AssessmentComponent`
 - `Mark`
 - `Result`
 - `GradingRule`
 
 Note:
-`CourseRegistration` is operationally close to semester workflow, but for ownership clarity it should be coordinated between Academic Lifecycle and Assessment-related processes. If you need strict ownership, place write ownership in Academic Lifecycle and read/process ownership in Assessment.
+`CourseRegistration` and `CourseAttempt` sit operationally close to semester workflow and
+are consumed by assessment, but they are owned by Teaching and Delivery — see the ownership
+note after the object table. Assessment reads them through the Teaching contract.
 
 ### 6. Finance and Billing
 This domain defines institutional charges, billing, payment, and settlement.
@@ -470,7 +472,8 @@ Each object should have one primary owning domain. Other domains may reference i
 | Object | Owning Domain | Implementation Type |
 | --- | --- | --- |
 | `Student` | Identity and Institutional Structure | Core authoritative |
-| `Department` | Identity and Institutional Structure | Core authoritative |
+| `Department` | Identity and Institutional Structure | Core authoritative — the table and its service live in Identity; Academic Lifecycle only references `department_id` |
+| `Lecturer` | Identity and Institutional Structure | Support authoritative — represented by `StaffProfile` + `StaffAssignment` (`assignmentType = lecturer`), not a separate table |
 | `Program` | Academic Lifecycle | Core authoritative |
 | `AcademicYear` | Academic Lifecycle | Core authoritative |
 | `Semester` | Academic Lifecycle | Core authoritative |
@@ -489,7 +492,8 @@ Each object should have one primary owning domain. Other domains may reference i
 | `StudentSpecialization` | Curriculum and Specialization | Support authoritative |
 | `ProgramEnrollment` | Academic Lifecycle | Core transactional |
 | `SemesterRegistration` | Academic Lifecycle | Core transactional |
-| `CourseRegistration` | Academic Lifecycle | Core transactional |
+| `CourseRegistration` | Teaching and Delivery (see note) | Core transactional |
+| `CourseAttempt` | Teaching and Delivery (see note) | Core transactional |
 | `CourseOffering` | Teaching and Delivery | Core transactional |
 | `TeachingAssignment` | Teaching and Delivery | Support relationship |
 | `Venue` | Teaching and Delivery | Support authoritative |
@@ -512,6 +516,29 @@ Each object should have one primary owning domain. Other domains may reference i
 | `GraduationDecision` | Policy and Governance | Derived/evaluated |
 | `Transcript` | Reporting and Official Outputs | Derived/output |
 | `Report` | Reporting and Official Outputs | Derived/output |
+
+### Note on CourseRegistration and CourseAttempt ownership
+This table originally assigned `CourseRegistration` to Academic Lifecycle and listed
+`CourseAttempt` under Assessment without assigning an owner. Both live in the Teaching
+and Delivery domain in the implementation, because they depend structurally on
+`CourseUnit` (Curriculum) and `CourseOffering` (Teaching) — placing them in Academic
+Lifecycle would create a reverse dependency the matrix below forbids. Write-authority
+intent is unchanged; only the physical module location differs. See the comment above
+`courseRegistrations` in `teaching.schema.ts`.
+
+### Implementation status of the object set
+The codebase implements 38 of the 45 objects above. The remainder are deliberately
+deferred, not forgotten:
+
+- **Not yet built:** `CurriculumTransition`, `Prerequisite`, `CourseUnitReplacement`,
+  `CourseUnitEquivalence`, `Specialization`, `StudentSpecialization`, `Lecturer` (as a table).
+- The implementation roadmap defers curriculum transitions, specializations, and
+  exemptions/waivers as optional scope for the core releases.
+- `CourseAttempt` and `CourseRegistration` are built, but in Teaching and Delivery.
+
+Treat this list as the delta between the architecture baseline and the current schema.
+`../AGENTS.md` records the decisions behind it ("Decisions recorded in the phase docs")
+and what is still unfinished ("Known divergences (open)").
 
 ## Cross-Domain Dependency Rules
 These rules are critical. They protect the system from accidental coupling and uncontrolled side effects.
@@ -538,7 +565,7 @@ This does not mean each module depends on the next. It means dependencies should
 - Teaching may depend on Academic Lifecycle, Curriculum, and Identity.
 - Assessment may depend on Academic Lifecycle, Curriculum, Teaching, and Identity.
 - Finance may depend on Academic Lifecycle and Identity.
-- Policy may read from Curriculum, Assessment, Finance, and Academic Lifecycle.
+- Policy may read from Curriculum, Assessment, Finance, Academic Lifecycle, and Identity.
 - Reporting may read from all relevant authoritative domains, but should not push business changes back into them.
 
 ### Disallowed Patterns
@@ -670,58 +697,56 @@ Implementation guidance:
 Recommended standard:
 
 - use canonical UUID text format consistently at the application boundary
-- if a target database supports native UUID types cleanly, the implementation may use them internally
-- where native UUID is not available, store UUID as a fixed-length string or binary format according to the database adapter strategy
+- PostgreSQL native `uuid` is used internally, with `gen_random_uuid()` as the column default
+- the only non-UUID keys are dedicated counter rows (`student_number_sequences`, `number_sequences`); they identify a sequence, not an entity
 
-### 3. Design for database portability across SQLite, MySQL, and PostgreSQL
-Cross-database support is a valid architectural concern at this stage because it directly influences schema design, migration policy, type choices, indexing strategy, and transaction assumptions.
+### 3. Target PostgreSQL as the single database engine
+The platform targets PostgreSQL exclusively. An earlier draft of this phase called for
+SQLite/MySQL/PostgreSQL portability; that constraint was dropped deliberately, because
+the implementation depends on properties the other engines do not share:
 
-The system should be designed so that the domain model and migration strategy remain portable across:
+- native `jsonb` for audit state snapshots and transcript/report content
+- `gen_random_uuid()` column defaults
+- `ON CONFLICT ... DO UPDATE` for atomic business-identifier allocation
+- transactional DDL, so reviewable migrations can be rehearsed and rolled back
+- row and statement triggers for invariants such as append-only audit records
 
-- SQLite
-- MySQL
-- PostgreSQL
+Rationale:
 
-Recommended stance:
+- every deployment target (Neon, RDS, Supabase, self-hosted) is managed PostgreSQL
+- SQLite cannot provide the concurrency guarantees the numbering and audit designs rely on
+- maintaining a lowest-common-denominator schema would tax every domain for no deployment benefit
 
-- SQLite support should target development, demos, lightweight deployments, and automated tests
-- MySQL and PostgreSQL support should target full production deployments
+What is retained from the old portability rules:
 
-Portability rules:
+- statuses and types remain constrained strings or lookup tables, not native enums (stable vocabularies and readable migrations)
+- business logic stays in the application layer; the database enforces structural invariants only
+- database-specific behaviour is confined to platform code and explained in the migration that introduces it
 
-- avoid database-specific behavior in the core domain model unless wrapped behind adapters
-- avoid relying on vendor-specific UUID generation inside schema definitions as the only strategy
-- generate UUIDs in the application layer when possible
-- avoid non-portable enum implementations; prefer lookup tables or constrained string fields
-- avoid database-specific JSON behavior for core relational logic unless abstraction is deliberate
-- keep timestamp handling consistent and timezone-aware at the application level
-- avoid stored procedures or triggers as the primary home of business logic
-- design migrations so they can be expressed cleanly for all supported engines
+### 4. Introduce naming boundaries early
+The implementation uses one PostgreSQL schema (`public`) with unprefixed, plural,
+snake_case table names:
 
-Operational note:
+- `students`, `departments`
+- `program_enrollments`, `semester_registrations`
+- `curriculum_versions`, `student_curriculum_assignments`
+- `course_offerings`, `teaching_assignments`
+- `marks`, `results`, `assessment_components`
+- `invoices`, `payments`, `payment_allocations`
+- `exam_eligibility`, `graduation_decisions`
+- `transcripts`, `reports`
 
-- PostgreSQL is usually the strongest default for production-grade academic systems
-- MySQL is also acceptable if the implementation remains strict and portable
-- SQLite should not be assumed to behave identically under concurrency or advanced locking scenarios
+Ownership is expressed by the domain folder and the Nest module boundary, not by a
+table-name prefix: prefixes add noise to every query and foreign key without
+preventing a cross-domain join.
 
-### 4. Introduce schema boundaries or naming boundaries early
-If your stack supports schemas, use domain-oriented schemas. If not, use strict naming conventions.
+Conventions:
 
-Examples:
-
-- `identity_students`
-- `academic_program_enrollments`
-- `curriculum_versions`
-- `teaching_course_offerings`
-- `assessment_results`
-- `finance_invoices`
-- `policy_exam_eligibility`
-- `reporting_transcripts`
-
-For portability:
-
-- PostgreSQL may use true database schemas
-- MySQL and SQLite may rely on table naming conventions instead
+- tables: plural snake_case; columns: snake_case
+- UUID primary key column always named `id`
+- foreign keys: `<referenced_entity>_id`
+- unique constraints: `<table>_<column>_unique` (Drizzle-generated)
+- indexes: `<table>_<purpose>_idx`, e.g. `students_origin_idx`
 - the architectural boundary is logical first, physical second
 
 ### 5. Adopt immutable history for critical academic and financial records
@@ -770,7 +795,7 @@ Before implementation starts, standardize:
 - status field conventions
 - date versus datetime conventions
 - versioning conventions
-- database portability constraints
+- database target and naming constraints
 
 Each later phase should document:
 
@@ -818,7 +843,7 @@ Do not proceed to detailed schema implementation until the following are complet
 - dependency rules are documented and agreed
 - source-of-truth rules are defined
 - UUID-only primary key strategy is accepted
-- database portability rules for SQLite, MySQL, and PostgreSQL are accepted
+- the PostgreSQL-only target and its consequences are accepted (see §3)
 - cross-cutting foundations for access, workflow, audit, and document handling are acknowledged
 - the project has selected a modular monolith approach or consciously chosen another architecture
 - naming and documentation conventions are set

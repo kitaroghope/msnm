@@ -71,15 +71,15 @@ This phase must preserve the project-wide rules already established.
 ### 1. UUID-only primary keys
 All persistent tables in this phase must use UUID primary keys.
 
-### 2. Cross-database portability
-The model must remain portable across SQLite, MySQL, and PostgreSQL.
+### 2. Database target: PostgreSQL
+The platform targets PostgreSQL exclusively (decision recorded in `phase-1 domain boundaries.md` §3).
 
 This means:
 
-- avoid vendor-specific enum dependency
-- keep rule logic primarily in the application layer
-- use portable status and type fields
-- avoid embedding curriculum evaluation logic in database-specific procedures
+- statuses, requirement types, and unit types remain constrained strings or lookup tables, not native enums
+- rule logic stays in the application layer
+- curriculum evaluation (requirement counting, prerequisite checking) belongs in application services, never in stored procedures
+- PostgreSQL features (`jsonb` where a snapshot is genuinely useful, `gen_random_uuid()` defaults) are used deliberately and documented where introduced
 
 ### 3. Version preservation
 Curriculum versions must be treated as historical academic truth.
@@ -998,13 +998,13 @@ These should be treated as non-negotiable.
 - no specialization choice without valid specialization context
 - no replacement or equivalence mapping without clearly documented meaning
 
-## Portability-Safe Implementation Guidance
-Because SQLite, MySQL, and PostgreSQL are all targeted:
+## PostgreSQL Implementation Guidance
+PostgreSQL implementation guidance:
 
 - keep requirement counting logic in the application layer
-- avoid complex database-specific recursive logic as the only prerequisite evaluation mechanism
+- keep prerequisite evaluation in application services rather than relying on a SQL recursive procedure as the only mechanism
 - use controlled strings or reference tables for requirement types and specialization types
-- keep version and transition workflow behavior database-agnostic
+- keep version and transition workflow behaviour in application services
 
 ## Suggested Implementation Order Within Phase 3
 Implement in the following sequence:
@@ -1076,7 +1076,7 @@ Do not proceed to Phase 4 until:
 - general, cognate, core, elective, and specialization-linked structures are representable
 - replacement and equivalence are distinguished clearly
 - curriculum transition policy is documented
-- portability and UUID rules are preserved
+- UUID rules and the PostgreSQL target are preserved
 - the model is credible for later progression and graduation evaluation
 
 ## Recommended Next Action

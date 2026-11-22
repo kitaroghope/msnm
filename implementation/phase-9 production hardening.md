@@ -65,20 +65,20 @@ This phase must preserve the global platform decisions already established.
 ### 1. UUID-only primary keys
 All production data handling, migration tooling, and integration logic must preserve the UUID-only identifier strategy across the platform.
 
-### 2. Cross-database portability
-The system targets SQLite, MySQL, and PostgreSQL.
+### 2. Database target: PostgreSQL
+The platform targets PostgreSQL exclusively (decision recorded in `phase-1 domain boundaries.md` §3).
 
 Production hardening must therefore assume:
 
-- migrations should remain database-portable where intended
-- tests should cover supported engines appropriately
-- behavior differences such as locking and concurrency must be acknowledged
+- migrations are applied to PostgreSQL only; rehearsing them on another engine is not part of the release process
+- one engine means one set of locking and concurrency semantics to test, but they must be tested under real load — connection-pool limits and lock contention on `number_sequences` in particular
+- the functions and extensions the schema relies on (`gen_random_uuid()`, PL/pgSQL triggers) must exist on every target: Neon, RDS, Supabase, or stock self-hosted PostgreSQL 13+
 
 Recommended operational stance:
 
-- SQLite for development, demos, lightweight deployments, and tests where appropriate
-- PostgreSQL as the preferred serious production default
-- MySQL as an additional production-capable option where operational standards are maintained
+- managed PostgreSQL is the only supported production database
+- local development and CI also run PostgreSQL, so tests exercise the same planner, locking, and trigger behaviour as production
+- no SQLite or MySQL deployment is supported
 
 ### 3. Modular monolith discipline
 The platform has been designed as a modular monolith with strong domain boundaries.
@@ -638,12 +638,12 @@ These should be treated as non-negotiable.
 - secrets must be managed securely
 - environment separation must be real, not nominal
 
-## Portability-Safe Implementation Guidance
-Because SQLite, MySQL, and PostgreSQL are all targeted:
+## PostgreSQL Implementation Guidance
+Because PostgreSQL is the only target database:
 
-- do not assume identical concurrency behavior across engines
-- test migrations and critical workflows against intended production engines
-- keep environment and deployment tooling aware of engine differences
+- do not assume that behaviour observed on another engine will be reproduced in production
+- run migrations and workflow-critical tests against PostgreSQL in CI, on the same major version as production where possible
+- keep deployment tooling aware of the single supported engine, including extension availability and connection limits
 - document the supported-production stance clearly
 
 ## Suggested Implementation Order Within Phase 9

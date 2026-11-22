@@ -1,13 +1,15 @@
-import { pgTable, uuid, varchar, integer, boolean, timestamp, date, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, integer, boolean, timestamp, date, index, uniqueIndex } from 'drizzle-orm/pg-core';
 
 /**
  * Curriculum domain (Phase 3) — owns academic obligation: what a student is
  * expected to complete, under which versioned rule set. References
  * programs/students by id only (owned by Academic Lifecycle / Identity).
  *
- * Milestone 2 core scope only — Specialization, Prerequisite,
- * CourseUnitReplacement/Equivalence, CurriculumTransition are deferred to a
- * later wave per the roadmap's own "optional to defer" guidance.
+ * `Prerequisite` is now built (`course_unit_prerequisites`): Phase 1 records it
+ * as a support rule owned by Curriculum and Specialization, and registration
+ * cannot enforce progression without it. Specialization,
+ * CourseUnitReplacement/Equivalence, and CurriculumTransition remain deferred
+ * per the roadmap's own "optional to defer" guidance.
  */
 
 export const courseUnits = pgTable('course_units', {
@@ -26,6 +28,41 @@ export const courseUnits = pgTable('course_units', {
   updatedBy: uuid('updated_by'),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
+
+/**
+ * Phase 1's `Prerequisite` object: which unit must be completed before another
+ * may be attempted. Owned by Curriculum because it is a rule about the
+ * *curriculum*, not about a particular student or delivery.
+ *
+ * `minimumGrade` is recorded policy. Registration enforces the pass/fail level
+ * (Teaching's own attempt status); comparing grade codes needs the grading
+ * scale, which Assessment owns, so a stricter grade gate belongs in an
+ * Assessment/Policy-level check rather than here.
+ */
+export const courseUnitPrerequisites = pgTable(
+  'course_unit_prerequisites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** The unit that has a requirement. */
+    courseUnitId: uuid('course_unit_id').notNull().references(() => courseUnits.id),
+    /** The unit that must be completed first (or taken alongside, for co_requisite). */
+    prerequisiteCourseUnitId: uuid('prerequisite_course_unit_id').notNull().references(() => courseUnits.id),
+    prerequisiteType: varchar('prerequisite_type', { length: 20 }).notNull().default('prerequisite'), // prerequisite|co_requisite
+    minimumGrade: varchar('minimum_grade', { length: 10 }),
+    isMandatory: boolean('is_mandatory').notNull().default(true),
+    notes: varchar('notes', { length: 500 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by'),
+    updatedBy: uuid('updated_by'),
+  },
+  (t) => ({
+    unitIdx: index('course_unit_prerequisites_unit_idx').on(t.courseUnitId),
+    // One rule per (unit, prerequisite) pair — the duplicate a read-then-write
+    // guard would miss under concurrency.
+    pairIdx: uniqueIndex('course_unit_prerequisites_pair_idx').on(t.courseUnitId, t.prerequisiteCourseUnitId),
+  }),
+);
 
 export const curricula = pgTable('curricula', {
   id: uuid('id').primaryKey().defaultRandom(),

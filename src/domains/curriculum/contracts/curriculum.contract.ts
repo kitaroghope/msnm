@@ -20,8 +20,29 @@ export interface CourseUnitSummary {
   status: string;
 }
 
+/**
+ * Phase 1's `Prerequisite` object, as Teaching needs it at registration time:
+ * which unit must already be completed, and how strictly.
+ */
+export interface PrerequisiteRule {
+  courseUnitId: string;
+  prerequisiteCourseUnitId: string;
+  prerequisiteCode: string;
+  prerequisiteTitle: string;
+  /** prerequisite — must be completed first; co_requisite — must be taken alongside. */
+  prerequisiteType: string;
+  minimumGrade: string | null;
+  isMandatory: boolean;
+}
+
 export interface CurriculumContract {
   getCurrentCurriculumVersionId(studentId: string): Promise<string | null>;
   getRequiredCourseUnits(curriculumVersionId: string): Promise<CurriculumRequirementSummary[]>;
   getCourseUnitSummary(courseUnitId: string): Promise<CourseUnitSummary | null>;
+  /**
+   * The prerequisite rules that apply to a unit. Teaching enforces them when a
+   * student registers, so a student cannot attempt a unit whose prerequisites
+   * they have not passed.
+   */
+  getPrerequisitesFor(courseUnitId: string): Promise<PrerequisiteRule[]>;
 }

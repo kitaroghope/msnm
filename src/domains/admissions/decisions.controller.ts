@@ -18,8 +18,8 @@ export class DecisionsController {
 
   @RequirePermission('admissions.offer.issue')
   @Post('offers')
-  issueOffer(@Body() dto: IssueOfferDto) {
-    return this.decisions.issueOffer(dto);
+  issueOffer(@Body() dto: IssueOfferDto, @Req() req: any) {
+    return this.decisions.issueOffer(dto, req.user.userId);
   }
 
   // Offer acceptance is the applicant's own response — in the Tier 2 magic-link
@@ -27,7 +27,7 @@ export class DecisionsController {
   // Left staff-gated for now until the applicant portal session is built.
   @RequirePermission('admissions.applicant.review')
   @Post('offer-acceptances')
-  recordAcceptance(@Body() dto: RecordAcceptanceDto) {
-    return this.decisions.recordAcceptance(dto);
+  recordAcceptance(@Body() dto: RecordAcceptanceDto, @Req() req: any) {
+    return this.decisions.recordAcceptance(dto, req.user.userId);
   }
 }

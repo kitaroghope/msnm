@@ -63,14 +63,15 @@ This phase must preserve the project-wide rules already established.
 ### 1. UUID-only primary keys
 All persistent tables in this phase must use UUID primary keys.
 
-### 2. Cross-database portability
-The model must remain portable across SQLite, MySQL, and PostgreSQL.
+### 2. Database target: PostgreSQL
+The platform targets PostgreSQL exclusively (decision recorded in `phase-1 domain boundaries.md` §3).
 
 This means:
 
-- avoid database-specific stored procedures as the only billing logic
-- keep invoice generation and payment allocation rules in the application layer
-- use portable statuses and controlled vocabularies
+- invoice generation and payment allocation rules stay in application services, never in stored procedures
+- reference numbers (invoice, payment) come from the shared numbering service, which uses an atomic PostgreSQL counter update
+- statuses and vocabularies remain constrained strings, not native enums
+- monetary columns use exact `numeric` types; no floats anywhere in the finance model
 
 ### 3. Financial truth must remain separate from academic truth
 Finance outcomes may influence academic eligibility, but finance records must remain independently governed.
@@ -921,12 +922,12 @@ These should be treated as non-negotiable.
 - financial balances must be explainable from source transactions
 - charge generation rules must remain historically traceable where used
 
-## Portability-Safe Implementation Guidance
-Because SQLite, MySQL, and PostgreSQL are all targeted:
+## PostgreSQL Implementation Guidance
+PostgreSQL implementation guidance:
 
 - keep billing, allocation, and reversal logic in application services
-- avoid database-specific stored procedures as the only finance engine
-- preserve portability in status handling and reference generation
+- keep billing and allocation logic in application services, not stored procedures
+- keep status handling constrained and reference generation in the shared numbering service
 - design idempotent payment-posting behavior carefully
 
 ## Suggested Implementation Order Within Phase 6
@@ -988,7 +989,7 @@ Do not proceed to Phase 7 until:
 - payment allocation logic is defined
 - reversal and correction policy is documented
 - finance interaction with academic workflows is explicit
-- portability and UUID rules are preserved
+- UUID rules and the PostgreSQL target are preserved
 - the model is credible for later eligibility, reporting, and transcript-release control
 
 ## Recommended Next Action

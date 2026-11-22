@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { CourseUnitsService } from './course-units.service';
 import { CurriculaService, CurriculumVersionsService } from './curricula.service';
 import { RequirementsService } from './requirements.service';
 import { StudentCurriculumAssignmentsService } from './student-curriculum-assignments.service';
+import { PrerequisitesService } from './prerequisites.service';
 import {
   CreateCourseUnitDto,
   CreateCurriculumDto,
@@ -11,6 +12,7 @@ import {
   CreateCurriculumRequirementDto,
   AddCurriculumRequirementUnitDto,
   AssignStudentCurriculumDto,
+  CreatePrerequisiteDto,
 } from './dto/curriculum.dto';
 import { JwtAuthGuard } from '../../platform/auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../../platform/auth/guards/permission.guard';
@@ -25,6 +27,7 @@ export class CurriculumController {
     private readonly versions: CurriculumVersionsService,
     private readonly requirements: RequirementsService,
     private readonly assignments: StudentCurriculumAssignmentsService,
+    private readonly prerequisites: PrerequisitesService,
   ) {}
 
   // ── Course units ──────────────────────────────────────────────────────
@@ -102,6 +105,25 @@ export class CurriculumController {
   @Post('curriculum-requirement-units')
   addRequirementUnit(@Body() dto: AddCurriculumRequirementUnitDto) {
     return this.requirements.addRequirementUnit(dto);
+  }
+
+  // ── Prerequisites ────────────────────────────────────────────────────
+  @RequirePermission('curriculum.manage')
+  @Get('course-units/:courseUnitId/prerequisites')
+  listPrerequisites(@Param('courseUnitId') courseUnitId: string) {
+    return this.prerequisites.listForCourseUnit(courseUnitId);
+  }
+
+  @RequirePermission('curriculum.manage')
+  @Post('course-unit-prerequisites')
+  createPrerequisite(@Body() dto: CreatePrerequisiteDto, @Req() req: any) {
+    return this.prerequisites.create(dto, req.user.userId);
+  }
+
+  @RequirePermission('curriculum.manage')
+  @Delete('course-unit-prerequisites/:id')
+  removePrerequisite(@Param('id') id: string, @Req() req: any) {
+    return this.prerequisites.remove(id, req.user.userId);
   }
 
   // ── Student curriculum assignment ────────────────────────────────────

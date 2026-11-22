@@ -1,4 +1,5 @@
 import { IsString, IsOptional, IsUUID, IsNumber, IsDateString, IsIn, Min } from 'class-validator';
+import { FEE_CATEGORIES, STUDY_LEVELS } from '../../../platform/common/vocabularies';
 
 export class CreateFeeTypeDto {
   @IsString()
@@ -8,7 +9,7 @@ export class CreateFeeTypeDto {
   name!: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(FEE_CATEGORIES)
   feeCategory?: string;
 }
 
@@ -29,7 +30,7 @@ export class CreateFeeStructureDto {
   semesterId?: string;
 
   @IsOptional()
-  @IsString()
+  @IsIn(STUDY_LEVELS)
   studyLevel?: string;
 
   @IsOptional()

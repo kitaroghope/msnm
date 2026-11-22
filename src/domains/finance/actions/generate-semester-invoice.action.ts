@@ -1,11 +1,13 @@
 import { Injectable, Inject, BadRequestException, NotFoundException } from '@nestjs/common';
 import { and, eq, isNull, or } from 'drizzle-orm';
-import { randomUUID } from 'crypto';
 import { DRIZZLE } from '../../../platform/database/database.module';
+import { NumberingService } from '../../../platform/numbering/numbering.service';
+import { AuditService } from '../../../platform/audit/audit.service';
 import * as schema from '../../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { ACADEMIC_LIFECYCLE_CONTRACT, AcademicLifecycleContract } from '../../academic-lifecycle/contracts/academic-lifecycle.contract';
 import { GenerateSemesterInvoiceDto } from '../dto/finance.dto';
+import { IDENTITY_CONTRACT, IdentityContract } from '../../identity/contracts/identity.contract';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -25,6 +27,9 @@ export class GenerateSemesterInvoiceAction {
   constructor(
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(ACADEMIC_LIFECYCLE_CONTRACT) private readonly academicLifecycle: AcademicLifecycleContract,
+    private readonly numbering: NumberingService,
+    private readonly audit: AuditService,
+    @Inject(IDENTITY_CONTRACT) private readonly identity: IdentityContract,
   ) {}
 
   async execute(dto: GenerateSemesterInvoiceDto, generatedBy: string) {
@@ -32,6 +37,10 @@ export class GenerateSemesterInvoiceAction {
     if (!semReg) throw new NotFoundException('Semester registration not found');
     if (semReg.studentId !== dto.studentId) throw new BadRequestException('Semester registration does not belong to this student');
     if (semReg.status !== 'approved') throw new BadRequestException('Semester registration must be approved before billing');
+
+    // The invoice's student_id is a cross-domain id: confirm it resolves.
+    const student = await this.identity.getStudentSummary(dto.studentId);
+    if (!student) throw new NotFoundException('Student not found');
 
     const lineInputs: { feeType: typeof schema.feeTypes.$inferSelect; structure: typeof schema.feeStructures.$inferSelect }[] = [];
     for (const feeTypeId of dto.feeTypeIds) {
@@ -56,9 +65,9 @@ export class GenerateSemesterInvoiceAction {
     }
 
     const totalAmount = lineInputs.reduce((sum, l) => sum + l.structure.amount, 0);
-    const invoiceNumber = `INV-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 4).toUpperCase()}`;
 
     return this.db.transaction(async (tx) => {
+      const invoiceNumber = await this.numbering.next('invoice', {}, tx);
       const [invoice] = await tx
         .insert(schema.invoices)
         .values({
@@ -94,6 +103,26 @@ export class GenerateSemesterInvoiceAction {
           .returning();
         items.push(item);
       }
+
+      await this.audit.record(
+        {
+          action: 'finance.invoice.generated',
+          targetType: 'invoice',
+          targetId: invoice.id,
+          actorId: generatedBy,
+          previousState: { invoiceExisted: false },
+          newState: {
+            invoiceNumber,
+            studentId: invoice.studentId,
+            semesterId: invoice.semesterId,
+            totalAmount,
+            invoiceStatus: invoice.invoiceStatus,
+            lineCount: items.length,
+          },
+          reason: 'semester_registration',
+        },
+        tx,
+      );
 
       return { invoice, items };
     });

@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, boolean, timestamp, date, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, boolean, timestamp, date, index, jsonb } from 'drizzle-orm/pg-core';
 
 /**
  * Policy and Governance domain (Phase 7) — interprets source records from
@@ -34,6 +34,8 @@ export const examEligibility = pgTable(
     eligibilityStatus: varchar('eligibility_status', { length: 30 }).notNull(), // eligible|ineligible|conditionally_eligible|pending|overridden
     evaluationDate: timestamp('evaluation_date', { withTimezone: true }).notNull().defaultNow(),
     evaluationReason: varchar('evaluation_reason', { length: 500 }).notNull(),
+    /** Phase 1 requires derived objects to preserve generation logic: the source values read and the threshold applied, so the decision stays explainable after the inputs change (same pattern as transcripts.content_snapshot). */
+    derivationContext: jsonb('derivation_context'),
     isOverride: boolean('is_override').notNull().default(false),
     overrideReason: varchar('override_reason', { length: 500 }),
     approvedBy: uuid('approved_by'),
@@ -59,6 +61,8 @@ export const progressEvaluations = pgTable(
     evaluationDate: timestamp('evaluation_date', { withTimezone: true }).notNull().defaultNow(),
     evaluationReason: varchar('evaluation_reason', { length: 500 }).notNull(),
     resultSummary: varchar('result_summary', { length: 1000 }),
+    /** Phase 1 requires derived objects to preserve generation logic: the source values read and the threshold applied, so the decision stays explainable after the inputs change (same pattern as transcripts.content_snapshot). */
+    derivationContext: jsonb('derivation_context'),
     approvedBy: uuid('approved_by'),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -81,6 +85,8 @@ export const academicStanding = pgTable(
     standingStatus: varchar('standing_status', { length: 20 }).notNull(), // good_standing|warning|probation|suspended|withdrawn|cleared
     effectiveDate: timestamp('effective_date', { withTimezone: true }).notNull().defaultNow(),
     evaluationReference: uuid('evaluation_reference'), // progressEvaluations.id, same-domain reference
+    /** Phase 1 requires derived objects to preserve generation logic: the source values read and the threshold applied, so the decision stays explainable after the inputs change (same pattern as transcripts.content_snapshot). */
+    derivationContext: jsonb('derivation_context'),
     evaluationReason: varchar('evaluation_reason', { length: 500 }).notNull(),
     approvedBy: uuid('approved_by'),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
@@ -105,6 +111,8 @@ export const graduationDecisions = pgTable(
     decisionReason: varchar('decision_reason', { length: 500 }),
     approvedBy: uuid('approved_by'),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
+    /** Phase 1 requires derived objects to preserve generation logic: the source values read and the threshold applied, so the decision stays explainable after the inputs change (same pattern as transcripts.content_snapshot). */
+    derivationContext: jsonb('derivation_context'),
     graduationPeriodReference: varchar('graduation_period_reference', { length: 100 }),
     classificationReference: varchar('classification_reference', { length: 100 }),
     remarks: varchar('remarks', { length: 500 }),

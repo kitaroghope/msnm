@@ -1,4 +1,5 @@
-import { pgTable, uuid, varchar, date, boolean, timestamp, integer, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, date, boolean, timestamp, integer, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 /**
  * Academic Lifecycle domain — owns Program, AcademicYear, Semester,
@@ -97,7 +98,9 @@ export const semesterRegistrations = pgTable(
     approvalStatus: varchar('approval_status', { length: 20 }).notNull().default('pending'),
     registeredBy: uuid('registered_by'),
     approvedBy: uuid('approved_by'),
-    approvalDate: timestamp('approval_date', { withTimezone: true }),
+    // Property is `approvedAt` for consistency with teaching/assessment/policy,
+    // but the column keeps its original name so no rename migration is needed.
+    approvedAt: timestamp('approval_date', { withTimezone: true }),
     financialClearanceStatus: varchar('financial_clearance_status', { length: 20 }).notNull().default('pending'),
     academicClearanceStatus: varchar('academic_clearance_status', { length: 20 }).notNull().default('pending'),
     notes: varchar('notes', { length: 1000 }),
@@ -109,5 +112,11 @@ export const semesterRegistrations = pgTable(
   },
   (t) => ({
     studentSemesterIdx: index('semester_registrations_student_semester_idx').on(t.studentId, t.semesterId),
+    // The "at most one active registration" rule in Phase 2 is a read-then-write
+    // check, which two concurrent requests both pass. Partial so a soft-deleted
+    // registration does not permanently block re-registration.
+    oneActiveUnique: uniqueIndex('semester_registrations_one_active_idx')
+      .on(t.studentId, t.semesterId, t.programEnrollmentId)
+      .where(sql`deleted_at IS NULL`),
   }),
 );

@@ -74,7 +74,7 @@ In addition, this phase should make it clear how academic identity begins:
 This phase must comply with the architectural rules already established.
 
 ### 1. UUID-only primary keys
-All tables in this phase must use UUID primary keys.
+All entity tables in this phase must use UUID primary keys.
 
 Rules:
 
@@ -82,21 +82,16 @@ Rules:
 - all foreign keys must reference UUID primary keys
 - public APIs should expose UUIDs consistently
 - if user-facing registration numbers or codes are needed, they must be modeled as separate business identifiers
+- dedicated counter rows are the only non-UUID keys; they identify a sequence, not an entity
 
-### 2. Cross-database support
-The design must remain portable across:
+### 2. Database target: PostgreSQL
+The platform targets PostgreSQL exclusively (decision recorded in
+`phase-1 domain boundaries.md` §3). This means:
 
-- SQLite
-- MySQL
-- PostgreSQL
-
-This means:
-
-- avoid vendor-specific enums as the only representation of state
-- avoid depending on database-specific UUID generation
-- generate UUIDs in the application layer where practical
-- keep defaults, constraints, and timestamps portable
-- do not rely on stored procedures or triggers for core business behavior
+- statuses remain constrained strings, not native enums
+- UUIDs come from the `gen_random_uuid()` column default (application code may supply one explicitly where needed)
+- defaults, constraints, and timestamps are PostgreSQL-native
+- triggers are permitted for structural invariants (append-only audit rows), not for core business behaviour such as enrollment or numbering
 
 ### 3. Modular ownership
 These entities belong primarily to the Identity and Academic Lifecycle domains. Later modules may reference them, but should not redefine their meaning.
@@ -316,7 +311,7 @@ Examples:
 - `department_id` must reference a valid department
 - `code` must be unique
 - inactive programs must remain referenceable for historical students
-- program duration should be modeled in a portable way rather than using engine-specific interval types
+- program duration should be modeled as an explicit value + unit pair (`duration_value`, `duration_unit`), not a database interval type
 
 ### Notes
 Do not store curriculum directly here as the only truth. A program may map to multiple curriculum versions over time.
@@ -488,7 +483,7 @@ The following field categories should be applied consistently across this phase 
 
 ### Primary Keys
 - all primary keys use UUID
-- UUID generation should occur in the application layer
+- UUIDs default at the database (`gen_random_uuid()`); application code may generate one when the id is needed before insert
 - UUID format should be consistent across environments
 
 ### Status Fields
@@ -507,7 +502,7 @@ Examples:
 - `approved`
 - `pending`
 
-Prefer constrained strings or lookup references instead of vendor-specific enum types.
+Prefer constrained strings or lookup references instead of native enum types.
 
 ### Audit Fields
 Recommended baseline for all persistent tables in this phase:
@@ -642,7 +637,7 @@ Recommended minimum constraints:
 - date ordering checks where supported by the chosen migration tool
 - uniqueness preventing duplicate active semester registration for the same student and semester context
 
-When cross-database portability makes a specific constraint hard to express identically, enforce the invariant in the application service layer and document it explicitly.
+When a constraint cannot be expressed cleanly in PostgreSQL, or would duplicate application logic, enforce the invariant in the application service layer and document it explicitly.
 
 ## Data Integrity Rules
 These rules should be treated as non-negotiable.
@@ -670,36 +665,32 @@ These rules should be treated as non-negotiable.
 - semester registration must reference a valid semester and enrollment context
 - course registration in later phases must be blocked if semester registration is invalid
 
-## Portability-Safe Implementation Guidance
-Because SQLite, MySQL, and PostgreSQL are all targeted, the following practices are recommended.
+## PostgreSQL Implementation Guidance
+Because PostgreSQL is the only target database, the following practices are recommended.
 
-### Use application-generated UUIDs
-Do not make the system depend on:
+### Use UUID primary keys
+- entity tables use `uuid` with `gen_random_uuid()` as the column default
+- application code may generate an id explicitly when it must reference the row before insert
+- business identifiers (student number, invoice number) live in their own columns and are allocated by the numbering service
 
-- PostgreSQL-only UUID defaults
-- MySQL-only UUID function conventions
-- SQLite-specific workarounds as the core design
-
-Generate IDs in the application and persist them consistently.
-
-### Use portable temporal fields
+### Use appropriate temporal fields
 Store:
 
 - `date` for institutional period boundaries where time of day is irrelevant
-- `datetime` or timestamp fields for audit and workflow events
+- `timestamp with time zone` for audit and workflow events
 
 Keep timezone handling consistent at the application level.
 
-### Avoid engine-specific enums
+### Avoid native enums
 Represent statuses using:
 
 - constrained strings
 - lookup tables
 - application-level validation
 
-This keeps migrations more portable.
+This keeps migrations reviewable and status vocabularies stable.
 
-### Avoid hidden business logic in the database
+### Keep business logic out of the database
 Do not rely on triggers or stored procedures for:
 
 - generating student numbers
@@ -707,7 +698,7 @@ Do not rely on triggers or stored procedures for:
 - auto-registering semesters
 - resolving current enrollment
 
-Those behaviors are better handled in the application service layer.
+Those behaviours belong in the application service layer. Triggers are reserved for invariants that must hold even if application code is wrong (audit append-only).
 
 ## Suggested Implementation Order Within Phase 2
 Implement these objects in the following sequence:
@@ -734,7 +725,7 @@ By the end of this phase, the project should produce:
 - a field-level data dictionary
 - lifecycle and status definitions
 - uniqueness and foreign key policy
-- database portability notes for the chosen implementation stack
+- database target notes and any platform-specific behaviour
 - service-layer rules for enrollment and semester registration workflows
 
 ## Open Decisions To Resolve Before Physical Implementation
@@ -772,7 +763,7 @@ Do not proceed to Phase 3 until:
 - UUID-only key usage is preserved consistently
 - foreign key and uniqueness policies are documented
 - status lifecycles are defined
-- portability constraints are accepted for SQLite, MySQL, and PostgreSQL
+- the PostgreSQL-only target is accepted (see phase 1 §3)
 - student creation origin strategy is decided
 - admissions lineage strategy is decided where applicable
 - the ERD and service responsibilities are internally consistent

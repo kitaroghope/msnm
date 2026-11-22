@@ -4,12 +4,16 @@ import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { CreateRequirementCategoryDto, CreateCurriculumRequirementDto, AddCurriculumRequirementUnitDto } from './dto/curriculum.dto';
+import { AuditService } from '../../platform/audit/audit.service';
 
 type Db = NodePgDatabase<typeof schema>;
 
 @Injectable()
 export class RequirementsService {
-  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Db,
+    private readonly audit: AuditService,
+  ) {}
 
   listCategories() {
     return this.db.select().from(schema.requirementCategories);
@@ -46,6 +50,18 @@ export class RequirementsService {
       .insert(schema.curriculumRequirements)
       .values({ ...dto, createdBy, updatedBy: createdBy })
       .returning();
+
+    await this.audit.record({
+      action: 'curriculum.requirement.created',
+      targetType: 'curriculum_requirement',
+      targetId: row.id,
+      newState: {
+        curriculumVersionId: dto.curriculumVersionId,
+        requirementCategoryId: dto.requirementCategoryId,
+        minUnitsRequired: dto.minUnitsRequired ?? null,
+        minCreditUnitsRequired: dto.minCreditUnitsRequired ?? null,
+      },
+    });
     return row;
   }
 
@@ -68,6 +84,18 @@ export class RequirementsService {
     if (!courseUnit) throw new NotFoundException('Course unit not found');
 
     const [row] = await this.db.insert(schema.curriculumRequirementUnits).values(dto).returning();
+
+    await this.audit.record({
+      action: 'curriculum.requirement_unit.added',
+      targetType: 'curriculum_requirement_unit',
+      targetId: row.id,
+      newState: {
+        curriculumRequirementId: dto.curriculumRequirementId,
+        courseUnitId: dto.courseUnitId,
+        isMandatory: dto.isMandatory ?? null,
+        minimumGrade: dto.minimumGrade ?? null,
+      },
+    });
     return row;
   }
 }

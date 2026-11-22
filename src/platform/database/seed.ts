@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import * as bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import * as schema from './schema';
+import { loadValidatedEnv } from '../config/env.validation';
 
 /**
  * Bootstraps the minimum RBAC needed to operate the system:
@@ -42,10 +43,17 @@ const PERMISSIONS = [
   { code: 'reporting.report.generate', name: 'Generate operational reports' },
   { code: 'platform.roles.manage', name: 'Manage roles and permission grants' },
   { code: 'platform.staff.manage', name: 'Manage staff profiles and assignments' },
+  { code: 'platform.audit.view', name: 'View the audit trail' },
+  { code: 'platform.approvals.view', name: 'View the pending approval queue' },
+  { code: 'platform.document_type.manage', name: 'Manage document types and equivalence groups' },
+  { code: 'platform.document_requirement.manage', name: 'Manage document requirement rules' },
+  { code: 'admissions.document.manage', name: 'Upload and maintain applicant documents' },
+  { code: 'admissions.document.verify', name: 'Verify, reject, or waive applicant documents' },
 ];
 
 async function main() {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL! });
+  const env = loadValidatedEnv();
+  const pool = new Pool({ connectionString: env.DATABASE_URL });
   const db = drizzle(pool, { schema });
 
   const permissionIds: Record<string, string> = {};
@@ -75,8 +83,14 @@ async function main() {
     }
   }
 
-  const adminEmail = process.env.SEED_ADMIN_EMAIL ?? 'admin@msnm.local';
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'ChangeMe123!';
+  const adminEmail = env.SEED_ADMIN_EMAIL ?? 'admin@msnm.local';
+  const adminPassword = env.SEED_ADMIN_PASSWORD ?? 'ChangeMe123!';
+
+  // A seeded default password in production is an open door. Refuse rather
+  // than silently create an account whose credentials are in the repo.
+  if (env.NODE_ENV === 'production' && !env.SEED_ADMIN_PASSWORD) {
+    throw new Error('SEED_ADMIN_PASSWORD must be set explicitly when seeding production (refusing the default)');
+  }
 
   let [adminUser] = await db.select().from(schema.users).where(eq(schema.users.email, adminEmail)).limit(1);
   let createdNewUser = false;
