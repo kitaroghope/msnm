@@ -1,10 +1,10 @@
 import { Injectable, Inject, NotFoundException, BadRequestException } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import { AuditService } from '../../platform/audit/audit.service';
 import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { CurriculumContract, CurriculumRequirementSummary, CourseUnitSummary, PrerequisiteRule } from './contracts/curriculum.contract';
+import { CurriculumContract, CurriculumRequirementSummary, CourseUnitSummary, PrerequisiteRule, StudyPeriod } from './contracts/curriculum.contract';
 import { AssignStudentCurriculumDto } from './dto/curriculum.dto';
 import { IDENTITY_CONTRACT, IdentityContract } from '../identity/contracts/identity.contract';
 import { ACADEMIC_LIFECYCLE_CONTRACT, AcademicLifecycleContract } from '../academic-lifecycle/contracts/academic-lifecycle.contract';
@@ -27,12 +27,20 @@ export class StudentCurriculumAssignmentsService implements CurriculumContract {
         code: schema.courseUnits.code,
         title: schema.courseUnits.title,
         creditUnits: schema.courseUnits.creditUnits,
+        parentCourseUnitId: schema.courseUnits.parentCourseUnitId,
         status: schema.courseUnits.status,
       })
       .from(schema.courseUnits)
       .where(eq(schema.courseUnits.id, courseUnitId))
       .limit(1);
     return row ?? null;
+  }
+
+  async listSharedCourseUnitIds(parentCourseUnitId: string): Promise<string[]> {
+    const { courseUnits } = schema;
+    const children = await this.db.select({ id: courseUnits.id }).from(courseUnits)
+      .where(and(eq(courseUnits.parentCourseUnitId, parentCourseUnitId), isNull(courseUnits.deletedAt)));
+    return [parentCourseUnitId, ...children.map(({ id }) => id)];
   }
 
   async getPrerequisitesFor(courseUnitId: string): Promise<PrerequisiteRule[]> {
@@ -56,27 +64,53 @@ export class StudentCurriculumAssignmentsService implements CurriculumContract {
   }
 
   async getCurrentCurriculumVersionId(studentId: string): Promise<string | null> {
+    const enrollment = await this.academicLifecycle.getCurrentProgramEnrollment(studentId);
+    if (!enrollment || enrollment.status !== 'active') return null;
+    const { studentCurriculumAssignments, curriculumVersions, curricula } = schema;
     const [row] = await this.db
-      .select({ curriculumVersionId: schema.studentCurriculumAssignments.curriculumVersionId })
-      .from(schema.studentCurriculumAssignments)
-      .where(and(eq(schema.studentCurriculumAssignments.studentId, studentId), eq(schema.studentCurriculumAssignments.isCurrent, true)))
+      .select({ curriculumVersionId: studentCurriculumAssignments.curriculumVersionId })
+      .from(studentCurriculumAssignments)
+      .innerJoin(curriculumVersions, eq(studentCurriculumAssignments.curriculumVersionId, curriculumVersions.id))
+      .innerJoin(curricula, eq(curriculumVersions.curriculumId, curricula.id))
+      .where(and(eq(studentCurriculumAssignments.studentId, studentId),
+        eq(studentCurriculumAssignments.programEnrollmentId, enrollment.id),
+        eq(studentCurriculumAssignments.isCurrent, true), eq(curricula.programId, enrollment.programId)))
       .limit(1);
     return row?.curriculumVersionId ?? null;
   }
 
-  async getRequiredCourseUnits(curriculumVersionId: string): Promise<CurriculumRequirementSummary[]> {
-    const rows = await this.db
+  async listForEnrollment(programEnrollmentId: string) {
+    const { studentCurriculumAssignments, curriculumVersions } = schema;
+    return this.db.select({
+      id: studentCurriculumAssignments.id,
+      versionId: curriculumVersions.id,
+      versionName: curriculumVersions.versionName,
+      isCurrent: studentCurriculumAssignments.isCurrent,
+    }).from(studentCurriculumAssignments)
+      .innerJoin(curriculumVersions, eq(studentCurriculumAssignments.curriculumVersionId, curriculumVersions.id))
+      .where(eq(studentCurriculumAssignments.programEnrollmentId, programEnrollmentId))
+      .orderBy(studentCurriculumAssignments.assignmentDate);
+  }
+
+  async getRequiredCourseUnits(curriculumVersionId: string, period?: StudyPeriod): Promise<CurriculumRequirementSummary[]> {
+    const { curriculumRequirements, requirementCategories, curriculumRequirementUnits } = schema;
+    return this.db
       .select({
-        requirementId: schema.curriculumRequirements.id,
-        categoryCode: schema.requirementCategories.code,
-        courseUnitId: schema.curriculumRequirementUnits.courseUnitId,
-        isMandatory: schema.curriculumRequirementUnits.isMandatory,
+        requirementId: curriculumRequirements.id,
+        categoryCode: requirementCategories.code,
+        courseUnitId: curriculumRequirementUnits.courseUnitId,
+        isMandatory: curriculumRequirementUnits.isMandatory,
       })
-      .from(schema.curriculumRequirements)
-      .innerJoin(schema.requirementCategories, eq(schema.requirementCategories.id, schema.curriculumRequirements.requirementCategoryId))
-      .innerJoin(schema.curriculumRequirementUnits, eq(schema.curriculumRequirementUnits.curriculumRequirementId, schema.curriculumRequirements.id))
-      .where(eq(schema.curriculumRequirements.curriculumVersionId, curriculumVersionId));
-    return rows;
+      .from(curriculumRequirements)
+      .innerJoin(requirementCategories, eq(requirementCategories.id, curriculumRequirements.requirementCategoryId))
+      .innerJoin(curriculumRequirementUnits, eq(curriculumRequirementUnits.curriculumRequirementId, curriculumRequirements.id))
+      .where(and(eq(curriculumRequirements.curriculumVersionId, curriculumVersionId),
+        eq(curriculumRequirements.status, 'active'),
+        eq(curriculumRequirementUnits.status, 'active'),
+        period ? and(
+          eq(curriculumRequirementUnits.studyYear, period.studyYear),
+          eq(curriculumRequirementUnits.studySemester, period.studySemester),
+        ) : undefined));
   }
 
   /**
@@ -87,9 +121,11 @@ export class StudentCurriculumAssignmentsService implements CurriculumContract {
    */
   async assign(dto: AssignStudentCurriculumDto, createdBy: string) {
     const [version] = await this.db
-      .select()
+      .select({ status: schema.curriculumVersions.status, programId: schema.curricula.programId })
       .from(schema.curriculumVersions)
-      .where(eq(schema.curriculumVersions.id, dto.curriculumVersionId))
+      .innerJoin(schema.curricula, eq(schema.curricula.id, schema.curriculumVersions.curriculumId))
+      .where(and(eq(schema.curriculumVersions.id, dto.curriculumVersionId),
+        isNull(schema.curriculumVersions.deletedAt), isNull(schema.curricula.deletedAt)))
       .limit(1);
     if (!version) throw new NotFoundException('Curriculum version not found');
     if (version.status !== 'published') {
@@ -106,8 +142,15 @@ export class StudentCurriculumAssignmentsService implements CurriculumContract {
     if (enrollment.studentId !== dto.studentId) {
       throw new BadRequestException('Program enrollment does not belong to this student');
     }
+    if (enrollment.programId !== version.programId) {
+      throw new BadRequestException('Curriculum version must belong to the enrolled programme');
+    }
+    if (!enrollment.isCurrent || enrollment.status !== 'active') {
+      throw new BadRequestException('Curriculum assignment requires an active current enrollment');
+    }
 
     return this.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${'curriculum:assignment:' + dto.programEnrollmentId}, 0))`);
       const [previous] = await tx
         .select()
         .from(schema.studentCurriculumAssignments)
@@ -118,6 +161,8 @@ export class StudentCurriculumAssignmentsService implements CurriculumContract {
           ),
         )
         .limit(1);
+
+      if (previous?.curriculumVersionId === dto.curriculumVersionId) return previous;
 
       await tx
         .update(schema.studentCurriculumAssignments)
@@ -170,6 +215,6 @@ export class StudentCurriculumAssignmentsService implements CurriculumContract {
       );
 
       return row;
-    });
+    }, { isolationLevel: 'read committed' });
   }
 }

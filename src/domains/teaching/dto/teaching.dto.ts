@@ -1,4 +1,6 @@
-import { IsString, IsOptional, IsUUID, IsInt, IsDateString, IsIn, Min, Max, Matches } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsInt, IsDateString, IsIn, Min, Max, Matches, MaxLength } from 'class-validator';
+import { APPROVAL_DECISIONS } from '../../../platform/common/vocabularies';
+import type { ApprovalDecision } from '../../../platform/approval/contracts/approval.contract';
 
 export class CreateVenueDto {
   @IsString()
@@ -74,10 +76,10 @@ export class CreateTimetableSlotDto {
   @Max(7)
   dayOfWeek!: number;
 
-  @Matches(/^\d{2}:\d{2}(:\d{2})?$/)
+  @Matches(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/)
   startTime!: string;
 
-  @Matches(/^\d{2}:\d{2}(:\d{2})?$/)
+  @Matches(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/)
   endTime!: string;
 
   @IsOptional()
@@ -105,4 +107,32 @@ export class CreateCourseRegistrationDto {
   @IsOptional()
   @IsIn(['normal', 'repeat', 'retake', 'supplementary', 'deferred_continuation', 'audit'])
   registrationType?: string;
+}
+
+export class RequestCourseDropDto {
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(500)
+  reason!: string;
+}
+
+export class RequestCourseAddDto extends RequestCourseDropDto {
+  @IsUUID()
+  semesterRegistrationId!: string;
+
+  @IsUUID()
+  courseOfferingId!: string;
+
+  @IsUUID()
+  courseUnitId!: string;
+}
+
+export class DecideCourseChangeDto {
+  @IsIn(APPROVAL_DECISIONS)
+  decision!: ApprovalDecision;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  decisionReason?: string;
 }

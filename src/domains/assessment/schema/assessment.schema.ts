@@ -1,4 +1,24 @@
-import { pgTable, uuid, varchar, integer, real, timestamp, date, boolean, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, integer, real, timestamp, date, time, boolean, index, uniqueIndex, check } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import type { ExamWindowType } from '../../../platform/common/vocabularies';
+
+export const examWindows = pgTable('exam_windows', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  semesterId: uuid('semester_id').notNull(), // Academic Lifecycle
+  windowType: varchar('window_type', { length: 20 }).$type<ExamWindowType>().notNull(),
+  startDate: date('start_date').notNull(),
+  endDate: date('end_date').notNull(),
+  status: varchar('status', { length: 20 }).notNull().default('draft'),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  publishedBy: uuid('published_by'),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+}, t => ({
+  semesterType: uniqueIndex('exam_windows_semester_type_idx').on(t.semesterId, t.windowType),
+  dateCheck: check('exam_windows_dates_check', sql`${t.startDate} <= ${t.endDate}`),
+  typeCheck: check('exam_windows_type_check', sql`${t.windowType} IN ('regular', 'special')`),
+  statusCheck: check('exam_windows_status_check', sql`${t.status} IN ('draft', 'published')`),
+}));
 
 /**
  * Assessment and Results domain (Phase 5) — owns academic performance
@@ -70,6 +90,47 @@ export const marks = pgTable(
     attemptIdx: index('marks_attempt_idx').on(t.courseAttemptId),
   }),
 );
+
+export const examSittings = pgTable('exam_sittings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  windowId: uuid('window_id').notNull().references(() => examWindows.id),
+  assessmentComponentId: uuid('assessment_component_id').notNull().references(() => assessmentComponents.id),
+  venueId: uuid('venue_id').notNull(), // Teaching
+  examDate: date('exam_date').notNull(),
+  startTime: time('start_time').notNull(),
+  endTime: time('end_time').notNull(),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => ({
+  windowComponent: uniqueIndex('exam_sittings_window_component_idx').on(t.windowId, t.assessmentComponentId),
+  venueDate: index('exam_sittings_venue_date_idx').on(t.venueId, t.examDate),
+  timeCheck: check('exam_sittings_times_check', sql`${t.startTime} < ${t.endTime}`),
+}));
+
+export const examCandidates = pgTable('exam_candidates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  candidateType: varchar('candidate_type', { length: 20 }).notNull(), // retake|special
+  studentId: uuid('student_id').notNull(), // Identity
+  originalAttemptId: uuid('original_attempt_id').notNull(), // Teaching
+  courseAttemptId: uuid('course_attempt_id'), // Teaching, set when approved
+  examSittingId: uuid('exam_sitting_id').references(() => examSittings.id),
+  status: varchar('status', { length: 30 }).notNull().default('pending'), // pending|approved_pending_placement|booked|rejected
+  reason: varchar('reason', { length: 500 }).notNull(),
+  requestedBy: uuid('requested_by').notNull(),
+  requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+  decidedBy: uuid('decided_by'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => ({
+  sittingIdx: index('exam_candidates_sitting_idx').on(t.examSittingId, t.status),
+  activeObligation: uniqueIndex('exam_candidates_active_obligation_idx')
+    .on(t.originalAttemptId, t.candidateType)
+    .where(sql`${t.status} IN ('pending', 'approved_pending_placement', 'booked')`),
+  typeCheck: check('exam_candidates_type_check', sql`${t.candidateType} IN ('retake', 'special')`),
+  statusCheck: check('exam_candidates_status_check',
+    sql`${t.status} IN ('pending', 'approved_pending_placement', 'booked', 'rejected')`),
+}));
 
 export const results = pgTable(
   'results',

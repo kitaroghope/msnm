@@ -19,6 +19,7 @@ describe('Course registration uniqueness under concurrency', () => {
     getSemesterRegistrationSummary: jest.fn(async () => ({
       id: 'semreg-1',
       studentId: 'student-1',
+      programEnrollmentId: 'enroll-1',
       semesterId: 'sem-1',
       status: 'approved',
       isRegistered: true,

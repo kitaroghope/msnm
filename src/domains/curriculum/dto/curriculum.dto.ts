@@ -2,6 +2,10 @@ import { IsString, IsOptional, IsUUID, IsInt, IsDateString, IsIn, IsBoolean, Min
 import { COURSE_LEVELS } from '../../../platform/common/vocabularies';
 
 export class CreateCourseUnitDto {
+  @IsOptional()
+  @IsUUID()
+  parentCourseUnitId?: string;
+
   @IsString()
   code!: string;
 
@@ -90,10 +94,12 @@ export class CreateCurriculumRequirementDto {
 
   @IsOptional()
   @IsInt()
+  @Min(1)
   minUnitsRequired?: number;
 
   @IsOptional()
   @IsInt()
+  @Min(1)
   minCreditUnitsRequired?: number;
 
   @IsOptional()
@@ -107,6 +113,16 @@ export class AddCurriculumRequirementUnitDto {
 
   @IsUUID()
   courseUnitId!: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  studyYear?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  studySemester?: number;
 
   @IsOptional()
   @IsBoolean()

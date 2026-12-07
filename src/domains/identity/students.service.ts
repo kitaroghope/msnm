@@ -1,5 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -41,6 +41,12 @@ export class StudentsService implements IdentityContract {
 
   async getStudentSummary(studentId: string): Promise<StudentSummary | null> {
     const [row] = await this.db.select().from(schema.students).where(eq(schema.students.id, studentId)).limit(1);
+    return row ? this.toSummary(row) : null;
+  }
+
+  async findStudentByNumber(studentNumber: string): Promise<StudentSummary | null> {
+    const [row] = await this.db.select().from(schema.students)
+      .where(and(eq(schema.students.studentNumber, studentNumber), isNull(schema.students.deletedAt))).limit(1);
     return row ? this.toSummary(row) : null;
   }
 

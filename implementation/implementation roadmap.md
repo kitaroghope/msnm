@@ -165,6 +165,8 @@ Attach students to programs and define what they are supposed to study.
 - curriculum requirement
 - curriculum requirement unit
 - student curriculum assignment
+- semester placement of course units in each curriculum version
+- parent and child course-unit codes for shared delivery
 
 ### Suggested Scope
 Support:
@@ -172,6 +174,7 @@ Support:
 - one student attached to one active program enrollment
 - one current curriculum version assignment
 - explicit general/core/elective/cognate structure
+- programme setup available to signed-in staff, with no dependency on the HOD position
 
 ### Optional To Defer
 - advanced specialization handling
@@ -208,6 +211,8 @@ Support:
 - student course registration
 - attempt creation
 - first version of repeat/retake distinction
+- one scheduled offering per shared class group, using the parent unit
+  while preserving each student's programme-specific registration code
 
 ### Optional To Defer
 - waitlists
@@ -219,6 +224,20 @@ Support:
 - a student can register for courses in a semester
 - offerings are tied to real semester delivery
 - attempts are historically preserved
+
+### Closeout
+
+The staff registration and delivery backbone meets the exit criteria. Staff can
+register a student against an approved calendar semester and the study period in
+their assigned curriculum, schedule one shared class for linked programme course
+codes, and print its timetable and class register. Approved adds and drops use
+the shared approval queue. Dropped attempts remain in academic history.
+
+Student self-service and automated add/drop deadlines are registration
+follow-ups. Student self-service needs an authenticated account linked to the
+student record. Changes to issued invoices belong to Finance. Regular exam
+sittings for retakes and separate sittings for missed or special exams belong
+to Assessment.
 
 ## Milestone 4: Assessment and Results Backbone
 

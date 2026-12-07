@@ -30,10 +30,11 @@ export class ApprovalService implements ApprovalContract {
     private readonly audit: AuditService,
   ) {}
 
-  async request(input: ApprovalRequestInput): Promise<ApprovalRecord> {
+  async request(input: ApprovalRequestInput, tx?: unknown): Promise<ApprovalRecord> {
+    const db = (tx as Db) ?? this.db;
     const action = input.action ?? ACTION;
 
-    const [existing] = await this.db
+    const [existing] = await db
       .select()
       .from(schema.approvalRequests)
       .where(
@@ -49,7 +50,7 @@ export class ApprovalService implements ApprovalContract {
 
     let row: typeof schema.approvalRequests.$inferSelect;
     try {
-      [row] = await this.db
+      [row] = await db
         .insert(schema.approvalRequests)
         .values({
           targetType: input.targetType,
@@ -64,7 +65,8 @@ export class ApprovalService implements ApprovalContract {
       // The unique index on open requests rejects a concurrent second insert.
       // That is the index doing its job: whoever won the race owns the queue
       // entry, so return their row instead of failing the caller.
-      const [winner] = await this.db
+      if (tx) throw error;
+      const [winner] = await db
         .select()
         .from(schema.approvalRequests)
         .where(
@@ -84,6 +86,7 @@ export class ApprovalService implements ApprovalContract {
       action: 'platform.approval.requested',
       targetType: 'approval_request',
       targetId: row.id,
+      actorId: input.requestedBy ?? undefined,
       newState: {
         targetType: input.targetType,
         targetId: input.targetId,
@@ -91,19 +94,20 @@ export class ApprovalService implements ApprovalContract {
         status: 'pending',
       },
       reason: input.reason ?? null,
-    });
+    }, tx ? db : undefined);
 
     return row as ApprovalRecord;
   }
 
-  async decide(input: ApprovalDecisionInput): Promise<ApprovalRecord> {
+  async decide(input: ApprovalDecisionInput, tx?: unknown): Promise<ApprovalRecord> {
+    const db = (tx as Db) ?? this.db;
     const action = input.action ?? ACTION;
 
     if (input.decision === 'rejected' && !input.decisionReason) {
       throw new BadRequestException('A rejection must state its reason');
     }
 
-    const [pending] = await this.db
+    const [pending] = await db
       .select()
       .from(schema.approvalRequests)
       .where(
@@ -118,9 +122,11 @@ export class ApprovalService implements ApprovalContract {
 
     // No pending request means the object was approved directly; record the
     // decision as a single-step approval rather than refusing it.
-    const record = pending
-      ? await this.applyDecision(pending.id, input)
-      : await this.applyDecision((await this.request({ targetType: input.targetType, targetId: input.targetId, action, requestedBy: input.decidedBy })).id, input);
+    if (!pending && input.requirePending) throw new NotFoundException('Pending approval request not found');
+    const request = pending ?? await this.request({
+      targetType: input.targetType, targetId: input.targetId, action, requestedBy: input.decidedBy,
+    }, tx ? db : undefined);
+    const record = await this.applyDecision(request.id, input, db);
 
     await this.audit.record({
       action:
@@ -129,6 +135,7 @@ export class ApprovalService implements ApprovalContract {
           : 'platform.approval.rejected',
       targetType: 'approval_request',
       targetId: record.id,
+      actorId: input.decidedBy,
       previousState: { status: 'pending' },
       newState: {
         status: record.status,
@@ -137,7 +144,7 @@ export class ApprovalService implements ApprovalContract {
         action,
       },
       reason: input.decisionReason ?? null,
-    });
+    }, tx ? db : undefined);
 
     return record;
   }
@@ -171,8 +178,9 @@ export class ApprovalService implements ApprovalContract {
   private async applyDecision(
     approvalId: string,
     input: ApprovalDecisionInput,
+    db: Db,
   ): Promise<ApprovalRecord> {
-    const [row] = await this.db
+    const [row] = await db
       .update(schema.approvalRequests)
       .set({
         status: input.decision,
@@ -181,7 +189,7 @@ export class ApprovalService implements ApprovalContract {
         decisionReason: input.decisionReason ?? null,
         updatedAt: new Date(),
       })
-      .where(eq(schema.approvalRequests.id, approvalId))
+      .where(and(eq(schema.approvalRequests.id, approvalId), eq(schema.approvalRequests.status, 'pending')))
       .returning();
     if (!row) throw new NotFoundException('Approval request not found');
     return row as ApprovalRecord;

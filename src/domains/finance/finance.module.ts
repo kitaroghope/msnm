@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../../platform/auth/auth.module';
 import { AcademicLifecycleModule } from '../academic-lifecycle/academic-lifecycle.module';
 import { IdentityModule } from '../identity/identity.module';
+import { TeachingModule } from '../teaching/teaching.module';
 import { FeeTypesService, FeeStructuresService } from './fee-catalog.service';
 import { GenerateSemesterInvoiceAction } from './actions/generate-semester-invoice.action';
 import { PaymentsService } from './payments.service';
@@ -9,9 +10,7 @@ import { FinanceController } from './finance.controller';
 import { FINANCE_CONTRACT } from './contracts/finance.contract';
 
 @Module({
-  // Finance may depend only on Academic Lifecycle and Identity per Phase 1's
-  // dependency matrix — deliberately does not import Teaching/Curriculum/Assessment.
-  imports: [AuthModule, AcademicLifecycleModule, IdentityModule],
+  imports: [AuthModule, AcademicLifecycleModule, IdentityModule, TeachingModule],
   controllers: [FinanceController],
   providers: [
     FeeTypesService,

@@ -618,6 +618,75 @@ Possible future approaches:
 Reason this matters:
 These are not academically equivalent cases and should not be collapsed carelessly under generic failure states.
 
+## Examination timetable and repeat sittings
+
+The application records assessment outcomes and course attempts. The staff
+Exams workspace supports one regular and one special window per calendar
+semester. Staff can schedule a component in an active venue, publish a
+nonempty draft timetable, and print either timetable using the shared layout.
+Draft changes and publication are audited. A venue cannot host overlapping
+sittings, including across regular and special windows. Staff enter the
+actual dates inside the semester, so the first-month convention for special
+exams is a scheduling choice.
+
+Candidate requests now reference the original course attempt and use the
+shared approval queue. A failed attempt approved for a retake creates a new
+linked retake attempt and can only be placed in a matching regular sitting.
+An incomplete, deferred or in-progress attempt approved for a missed or
+special exam keeps the original attempt and can only use a matching special
+sitting. Approved candidates may wait for placement. Booking checks the
+shared course group, venue capacity, overlapping student bookings and one
+active request per exam obligation. Staff can print the booked attendance
+list for either timetable.
+
+Automatic placement of ordinary eligible registrations, invigilator clashes,
+evidence documents, rescheduling and cancellation, absence recording and
+personal student schedules remain open.
+
+### Exam windows
+
+- Schedule two windows for each calendar semester: regular and special or
+  deferred. The special exam window normally falls in the first month of the
+  new semester. The examinations office enters the actual dates.
+- Retake candidates join the next scheduled regular sitting for the same
+  course or its shared delivery group. Their candidate record identifies them
+  as retaking the exam.
+- Staff prepare drafts and publish separate regular and special exam
+  timetables. Restrict access to application reasons and evidence.
+
+### Sittings and candidate workflow
+
+- Assessment owns exam windows, sittings and candidate rosters. A sitting
+  identifies the assessment component or paper, date, time and venue.
+  Teaching supplies venue and shared offering information through contracts.
+  Keep the scheduling semester distinct from the student’s original course
+  semester so a deferred exam can be held in a later semester.
+- For a regular exam, combine eligible registrations for the offering with
+  approved retake candidates. Programme codes taught and examined together
+  use one paper, sitting and marksheet. Each student’s record keeps their
+  own course code.
+- For a special or missed exam, the student requests a sitting against the
+  missed component and original attempt. Staff review the reason and any
+  required evidence, record the decision, and book approved candidates.
+  The default is to complete the original attempt, subject to university policy.
+- For an exam-only retake, staff approve eligibility against a prior attempt.
+  Create a linked retake attempt, preserve the original record, and book
+  the candidate into the next regular sitting. If a regular sitting has yet
+  to be scheduled, keep the approved candidate pending placement. A full
+  course repeat follows course registration. Grade treatment, evidence and
+  any fee gates remain policy choices.
+
+### Scheduling checks and publication
+
+- Check room capacity and overlapping venue, invigilator and student bookings
+  across all exam windows. Recheck before publishing and after roster or
+  scheduling changes. Allow one active booking per student and exam obligation.
+- Record absences against the sitting and preserve history when a sitting
+  moves or is cancelled. Audit approvals, publication and schedule changes.
+- Reuse existing UI and the shared print layout for exam timetables,
+  personal candidate schedules and staff attendance lists. Students see the
+  course code, date, time, venue and schedule status.
+
 ## Minimum Integrity Rules
 These should be treated as non-negotiable.
 

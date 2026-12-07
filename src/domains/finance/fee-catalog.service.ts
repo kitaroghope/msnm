@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, BadRequestException } from '@nestjs/common';
 import { DRIZZLE } from '../../platform/database/database.module';
 import * as schema from '../../platform/database/schema';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -32,6 +32,12 @@ export class FeeStructuresService {
   }
 
   create(dto: CreateFeeStructureDto, createdBy: string) {
+    if ((dto.pricingMethod === 'computer_fee') !== Boolean(dto.eligibleCourseUnitIds?.length)) {
+      throw new BadRequestException('Eligible course units are required for computer fees only');
+    }
+    if (dto.effectiveEndDate && dto.effectiveEndDate < dto.effectiveStartDate) {
+      throw new BadRequestException('Fee end date must not precede its start date');
+    }
     return this.db
       .insert(schema.feeStructures)
       .values({ ...dto, createdBy, updatedBy: createdBy })

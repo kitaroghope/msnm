@@ -100,4 +100,24 @@ export class CreateSemesterRegistrationDto {
 
   @IsUUID()
   semesterId!: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  studyYear?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  studySemester?: number;
+}
+
+export class SetSemesterStudyPeriodDto {
+  @IsInt()
+  @Min(1)
+  studyYear!: number;
+
+  @IsInt()
+  @Min(1)
+  studySemester!: number;
 }

@@ -25,6 +25,7 @@ describe('GenerateSemesterInvoiceAction', () => {
 
   const academicLifecycle: any = {
     getSemesterRegistrationSummary: jest.fn(async (id: string) => semesterRegistrations[id] ?? null),
+    getSemesterFeeScope: jest.fn(async () => ({ programId: 'program-1', academicYearId: 'year-1', studyLevel: 'diploma' })),
   };
   const identity: any = {
     getStudentSummary: jest.fn(async (id: string) =>
@@ -34,6 +35,7 @@ describe('GenerateSemesterInvoiceAction', () => {
     ),
   };
   const numbering: any = { next: jest.fn(async () => 'INV/2026/000001') };
+  const teaching: any = { listBillableCourseUnits: jest.fn() };
 
   const tuition = { id: 'fee-1', code: 'TUITION', name: 'Tuition' };
   const functional = { id: 'fee-2', code: 'FUNCTIONAL', name: 'Functional fees' };
@@ -43,7 +45,8 @@ describe('GenerateSemesterInvoiceAction', () => {
   const build = (selects: any[][], inserts: any[][] = []) => {
     const { db } = createFakeDb({ selects, inserts });
     const spy = createAuditSpy();
-    const action = new GenerateSemesterInvoiceAction(db, academicLifecycle, numbering, spy.audit, identity);
+    db.execute = jest.fn();
+    const action = new GenerateSemesterInvoiceAction(db, academicLifecycle, numbering, spy.audit, identity, teaching);
     return { db, spy, action };
   };
 
@@ -168,5 +171,79 @@ describe('GenerateSemesterInvoiceAction', () => {
         lineCount: 2,
       },
     });
+  });
+
+  const invoiceRow = [{ id: 'inv-1', invoiceNumber: 'INV/2026/000001', invoiceStatus: 'issued' }];
+  const structure = (id: string, pricingMethod: string, amount: number, extra = {}) =>
+    ({ id, pricingMethod, amount, currencyCode: 'UGX', ...extra });
+
+  it.each([true, false])('calculates credit tuition and charges computer fees once when applicable (%s)', async (eligible) => {
+    teaching.listBillableCourseUnits.mockResolvedValueOnce([
+      { courseUnitId: 'unit-1', creditUnits: 3 },
+      { courseUnitId: 'unit-2', creditUnits: 2 },
+    ]);
+    const { spy, action } = build([
+      [tuition], [structure('fs-tuition', 'per_credit', 50_000)],
+      [functional], [structure('fs-functional', 'fixed_amount', 100_000)],
+      [{ id: 'fee-3', name: 'Computer fee' }], [structure('fs-computer', 'computer_fee', 25_000, {
+        eligibleCourseUnitIds: eligible ? ['unit-1', 'unit-2'] : ['unit-3'],
+      })],
+    ], [invoiceRow, [{ id: 'item-1' }], [{ id: 'item-2' }], [{ id: 'item-3' }]]);
+    const { items } = await action.execute({ ...dto, feeTypeIds: ['fee-1', 'fee-2', 'fee-3'] }, 'staff-1');
+    expect(items).toHaveLength(eligible ? 3 : 2);
+    expect(spy.record.mock.calls[0][0].newState).toMatchObject({
+      totalAmount: eligible ? 375_000 : 350_000, totalCreditUnits: 5,
+    });
+  });
+
+  it('uses one configured flat offer without loading credits or adding standard fees', async () => {
+    const { spy, action } = build([
+      [structure('offer-1', 'flat_offer', 300_000, { feeTypeId: tuition.id, programId: 'program-1' })], [tuition],
+    ], [invoiceRow, [{ id: 'item-1' }]]);
+    const { items } = await action.execute({ ...dto, feeTypeIds: undefined, flatOfferFeeStructureId: 'offer-1' }, 'staff-1');
+    expect(items).toHaveLength(1);
+    expect(teaching.listBillableCourseUnits).not.toHaveBeenCalled();
+    expect(spy.record.mock.calls[0][0].newState).toMatchObject({ totalAmount: 300_000, pricingMode: 'flat_offer' });
+  });
+
+  it('refuses a flat offer from another programme and a mix of offer and standard fees', async () => {
+    const { db, action } = build([[structure('offer-1', 'flat_offer', 300_000, { programId: 'other' })]]);
+    await expect(action.execute({ ...dto, flatOfferFeeStructureId: 'offer-1' }, 'staff-1')).rejects.toThrow('Choose distinct');
+    await expect(action.execute({ ...dto, feeTypeIds: undefined, flatOfferFeeStructureId: 'offer-1' }, 'staff-1'))
+      .rejects.toThrow('No applicable flat offer');
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it('refuses a flat offer when standard fees already exist on an active invoice', async () => {
+    const { db, action } = build([
+      [structure('offer-1', 'flat_offer', 300_000, { feeTypeId: tuition.id })], [tuition], [{ pricingMethod: 'per_credit' }],
+    ]);
+    await expect(action.execute({ ...dto, feeTypeIds: undefined, flatOfferFeeStructureId: 'offer-1' }, 'staff-1'))
+      .rejects.toThrow('An active invoice');
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it('refuses standard charges when a flat offer invoice is already active', async () => {
+    const { db, action } = build([
+      [tuition], [structure('fixed-1', 'fixed_amount', 300_000)], [{ pricingMethod: 'flat_offer' }],
+    ]);
+    await expect(action.execute(dto, 'staff-1')).rejects.toThrow('An active invoice');
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it('refuses a repeat charge for the same fee type and semester registration', async () => {
+    const { db, action } = build([
+      [tuition], [structure('fixed-1', 'fixed_amount', 300_000)],
+      [{ feeTypeId: tuition.id, pricingMethod: 'fixed_amount' }],
+    ]);
+    await expect(action.execute(dto, 'staff-1')).rejects.toThrow('already billed');
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
+  it('refuses course-based charges when the student has no approved credit load', async () => {
+    const { db, action } = build([[tuition], [structure('fs-tuition', 'per_credit', 50_000)]]);
+    teaching.listBillableCourseUnits.mockResolvedValueOnce([]);
+    await expect(action.execute(dto, 'staff-1')).rejects.toThrow('Approve course registrations');
+    expect(db.insert).not.toHaveBeenCalled();
   });
 });

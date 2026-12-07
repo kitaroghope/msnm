@@ -1,4 +1,5 @@
-import { pgTable, uuid, varchar, integer, boolean, timestamp, date, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, integer, boolean, timestamp, date, index, uniqueIndex, check, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 /**
  * Curriculum domain (Phase 3) — owns academic obligation: what a student is
@@ -15,6 +16,7 @@ import { pgTable, uuid, varchar, integer, boolean, timestamp, date, index, uniqu
 export const courseUnits = pgTable('course_units', {
   id: uuid('id').primaryKey().defaultRandom(),
   code: varchar('code', { length: 30 }).notNull().unique(),
+  parentCourseUnitId: uuid('parent_course_unit_id').references((): AnyPgColumn => courseUnits.id),
   title: varchar('title', { length: 200 }).notNull(),
   shortTitle: varchar('short_title', { length: 60 }),
   creditUnits: integer('credit_units').notNull(),
@@ -27,7 +29,10 @@ export const courseUnits = pgTable('course_units', {
   createdBy: uuid('created_by'),
   updatedBy: uuid('updated_by'),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
-});
+}, (t) => ({
+  parentIdx: index('course_units_parent_idx').on(t.parentCourseUnitId),
+  parentNotSelf: check('course_units_parent_not_self', sql`${t.parentCourseUnitId} <> ${t.id}`),
+}));
 
 /**
  * Phase 1's `Prerequisite` object: which unit must be completed before another
@@ -144,6 +149,8 @@ export const curriculumRequirementUnits = pgTable(
     curriculumRequirementId: uuid('curriculum_requirement_id').notNull().references(() => curriculumRequirements.id),
     courseUnitId: uuid('course_unit_id').notNull().references(() => courseUnits.id),
     isMandatory: boolean('is_mandatory').notNull().default(true),
+    studyYear: integer('study_year'),
+    studySemester: integer('study_semester'),
     minimumGrade: varchar('minimum_grade', { length: 10 }),
     sortOrder: integer('sort_order').notNull().default(0),
     notes: varchar('notes', { length: 500 }),
@@ -152,6 +159,10 @@ export const curriculumRequirementUnits = pgTable(
   },
   (t) => ({
     requirementIdx: index('curriculum_requirement_units_requirement_idx').on(t.curriculumRequirementId),
+    studyPeriodCheck: check('curriculum_requirement_units_study_period_check', sql`
+      (${t.studyYear} IS NULL AND ${t.studySemester} IS NULL)
+      OR (${t.studyYear} IS NOT NULL AND ${t.studySemester} IS NOT NULL
+        AND ${t.studyYear} > 0 AND ${t.studySemester} > 0)`),
   }),
 );
 

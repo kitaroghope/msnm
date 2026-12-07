@@ -7,6 +7,7 @@ import { DocumentCatalogueController } from './documents.controller';
 import { DOCUMENTS_CONTRACT } from './contracts/documents.contract';
 import { DOCUMENT_STORAGE } from './storage/document-storage';
 import { LocalDiskStorage } from './storage/local-disk.storage';
+import { AuthModule } from '../auth/auth.module';
 
 /**
  * Document platform: catalogue, requirement rules, uploads, verification, and
@@ -15,6 +16,7 @@ import { LocalDiskStorage } from './storage/local-disk.storage';
  * catalogue and document rows.
  */
 @Module({
+  imports: [AuthModule],
   controllers: [DocumentCatalogueController],
   providers: [
     DocumentCatalogueService,

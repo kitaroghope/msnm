@@ -62,6 +62,18 @@ describe('Timetable conflict detection', () => {
     expect(db.insert).toHaveBeenCalledTimes(1);
   });
 
+  it('rejects overlapping slots for the same class in different venues', async () => {
+    const { db, service } = build([
+      [{ id: 'offering-1', semesterId: 'semester-1' }],
+      [{ courseOfferingId: 'offering-1', startTime: '08:30:00', endTime: '09:00:01' }],
+    ]);
+
+    await expect(service.create(dto, 'staff-1')).rejects.toThrow(
+      'This class already has a slot at an overlapping time',
+    );
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+
   it('does not treat `09:00` and `09:00:00` as different instants', async () => {
     const { db, service } = build([
       [{ id: 'offering-1' }],

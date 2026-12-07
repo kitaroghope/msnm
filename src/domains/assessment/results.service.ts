@@ -64,6 +64,7 @@ export class ResultsService implements AssessmentContract {
   async approve(dto: ApproveResultDto, approvedBy: string) {
     const attempt = await this.teaching.getCourseAttemptSummary(dto.courseAttemptId);
     if (!attempt) throw new NotFoundException('Course attempt not found');
+    if (attempt.attemptStatus === 'withdrawn') throw new BadRequestException('A withdrawn attempt cannot receive a result');
 
     const [existingResult] = await this.db.select().from(schema.results).where(eq(schema.results.courseAttemptId, dto.courseAttemptId)).limit(1);
     if (existingResult) throw new BadRequestException('A result already exists for this attempt; use the correction workflow instead');

@@ -564,7 +564,9 @@ This does not mean each module depends on the next. It means dependencies should
 - Curriculum may depend on Academic Lifecycle and Identity for ownership references, but not on Finance or Reporting.
 - Teaching may depend on Academic Lifecycle, Curriculum, and Identity.
 - Assessment may depend on Academic Lifecycle, Curriculum, Teaching, and Identity.
-- Finance may depend on Academic Lifecycle and Identity.
+- Finance may depend on Academic Lifecycle and Identity. It reads approved
+  course registrations and their credits through the Teaching contract for
+  credit-based billing.
 - Policy may read from Curriculum, Assessment, Finance, Academic Lifecycle, and Identity.
 - Reporting may read from all relevant authoritative domains, but should not push business changes back into them.
 

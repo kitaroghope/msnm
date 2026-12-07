@@ -491,6 +491,27 @@ If the institution charges for retakes or repeats, decide whether billing is bas
 
 This must be explicit because finance, registration, and assessment all depend on consistent semantics.
 
+## 4. Standard Semester Fees and Flat Offers
+
+The standard semester calculation is **functional fees + (registered credit
+units × fee per credit unit) + the computer fee when applicable**. Finance
+staff configure functional fees as fixed amounts, tuition as a per-credit
+rate, and a computer fee with the applicable course-unit IDs. Count approved,
+active course registrations for the student's approved semester registration.
+Use the course catalogue's credit units as billable credit hours. Charge a
+selected computer fee once when at least one registered unit qualifies.
+
+Finance may configure a **flat offer** as an alternative price for the whole
+semester. Staff select the configured offer when invoicing. Use its amount
+as the sole invoice line. Scope offers and standard prices by their effective
+dates and, where specified, programme, academic year, semester or study level.
+An active invoice must be cancelled or reversed before switching to a flat
+offer. An active flat offer prevents adding standard charges for the same
+semester registration. Keep invoices and their original amounts in history.
+
+Record the applied fee structure, quantity, unit amount and line total on the
+invoice. Audit the pricing mode and the course load used for standard charges.
+
 ## Invoice Guidance
 
 ## 1. Invoice Lifecycle

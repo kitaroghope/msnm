@@ -38,6 +38,10 @@ export const COURSE_LEVELS = ['year_1', 'year_2', 'year_3', 'year_4', 'year_5'] 
 
 /** Fee category: what kind of charge this is. */
 export const FEE_CATEGORIES = ['tuition', 'functional', 'accommodation', 'examination', 'library', 'other'] as const;
+export const FEE_PRICING_METHODS = ['fixed_amount', 'per_credit', 'computer_fee', 'flat_offer'] as const;
+export const APPROVAL_DECISIONS = ['approved', 'rejected'] as const;
+export const EXAM_WINDOW_TYPES = ['regular', 'special'] as const;
+export type ExamWindowType = (typeof EXAM_WINDOW_TYPES)[number];
 
 export type StaffAssignmentType = (typeof STAFF_ASSIGNMENT_TYPES)[number];
 export type ScopeType = (typeof SCOPE_TYPES)[number];

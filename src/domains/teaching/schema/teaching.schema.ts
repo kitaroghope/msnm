@@ -1,4 +1,5 @@
-import { pgTable, uuid, varchar, integer, boolean, timestamp, date, time, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, integer, boolean, timestamp, date, time, index, uniqueIndex, check } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 /**
  * Teaching and Delivery domain (Phase 4) — owns semester delivery: offerings,
@@ -133,10 +134,9 @@ export const courseRegistrations = pgTable(
     studentSemesterIdx: index('course_registrations_student_semester_idx').on(t.studentId, t.semesterRegistrationId),
     // The duplicate `register()` checks for. A read-then-write guard cannot
     // stop two concurrent requests; this constraint can.
-    semesterUnitUnique: uniqueIndex('course_registrations_semester_unit_idx').on(
-      t.semesterRegistrationId,
-      t.courseUnitId,
-    ),
+    semesterUnitUnique: uniqueIndex('course_registrations_semester_unit_idx')
+      .on(t.semesterRegistrationId, t.courseUnitId)
+      .where(sql`${t.registrationStatus} = 'active'`),
   }),
 );
 
@@ -151,6 +151,7 @@ export const courseAttempts = pgTable(
     attemptNumber: integer('attempt_number').notNull(),
     attemptType: varchar('attempt_type', { length: 30 }).notNull().default('first_attempt'), // first_attempt|repeat_attempt|retake_attempt|supplementary_attempt|deferred_attempt
     attemptStatus: varchar('attempt_status', { length: 20 }).notNull().default('in_progress'),
+    assessmentStartedAt: timestamp('assessment_started_at', { withTimezone: true }),
     attemptDate: timestamp('attempt_date', { withTimezone: true }).notNull().defaultNow(),
     isCountableForGpa: boolean('is_countable_for_gpa').notNull().default(true),
     isRepeat: boolean('is_repeat').notNull().default(false),
@@ -173,8 +174,30 @@ export const courseAttempts = pgTable(
       t.courseUnitId,
       t.attemptNumber,
     ),
-    // One attempt per registration: a repeat creates a new registration, and
-    // therefore a new attempt.
-    registrationUnique: uniqueIndex('course_attempts_registration_idx').on(t.courseRegistrationId),
+    // A full course repeat gets a new registration. An exam-only retake keeps
+    // the original registration and creates a linked attempt, so this remains
+    // a lookup index while student+unit+attemptNumber enforces uniqueness.
+    registrationIdx: index('course_attempts_registration_idx').on(t.courseRegistrationId),
   }),
 );
+
+export const courseRegistrationChanges = pgTable('course_registration_changes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  semesterRegistrationId: uuid('semester_registration_id').notNull(),
+  studentId: uuid('student_id').notNull(),
+  programEnrollmentId: uuid('program_enrollment_id').notNull(),
+  courseUnitId: uuid('course_unit_id').notNull(),
+  courseOfferingId: uuid('course_offering_id').references(() => courseOfferings.id),
+  courseRegistrationId: uuid('course_registration_id').references(() => courseRegistrations.id),
+  changeType: varchar('change_type', { length: 10 }).notNull(),
+  status: varchar('status', { length: 20 }).notNull().default('pending'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid('created_by').notNull(),
+}, t => ({
+  pendingUnit: uniqueIndex('course_registration_changes_pending_unit_idx')
+    .on(t.semesterRegistrationId, t.courseUnitId).where(sql`${t.status} = 'pending'`),
+  changeTypeCheck: check('course_registration_changes_type_check', sql`
+    (${t.changeType} = 'add' AND ${t.courseOfferingId} IS NOT NULL)
+    OR (${t.changeType} = 'drop' AND ${t.courseRegistrationId} IS NOT NULL)`),
+  statusCheck: check('course_registration_changes_status_check', sql`${t.status} IN ('pending', 'applied', 'rejected')`),
+}));

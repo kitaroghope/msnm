@@ -4,8 +4,10 @@ import { DepartmentsService } from './departments.service';
 import { IdentityController } from './identity.controller';
 import { GenerateStudentNumberAction } from './actions/generate-student-number.action';
 import { IDENTITY_CONTRACT } from './contracts/identity.contract';
+import { AuthModule } from '../../platform/auth/auth.module';
 
 @Module({
+  imports: [AuthModule],
   controllers: [IdentityController],
   providers: [
     StudentsService,

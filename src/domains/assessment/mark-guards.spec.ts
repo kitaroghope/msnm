@@ -22,11 +22,23 @@ describe('Mark guards', () => {
   };
   const component = { id: 'comp-1', courseOfferingId: 'offering-1', maximumMark: 100, weightPercentage: 40 };
 
-  const teaching: any = { getCourseAttemptSummary: jest.fn(async () => attempt) };
+  const teaching: any = {
+    getCourseAttemptSummary: jest.fn(async () => attempt),
+    startAttemptAssessment: jest.fn(async () => undefined),
+  };
 
   const dto = { courseAttemptId: 'attempt-1', assessmentComponentId: 'comp-1', rawMark: 75 };
 
   beforeEach(() => jest.clearAllMocks());
+
+  it('refuses a mark after the attempt was withdrawn', async () => {
+    const { db } = createFakeDb();
+    teaching.getCourseAttemptSummary.mockResolvedValueOnce({ ...attempt, attemptStatus: 'withdrawn' });
+    const service = new MarksService(db, teaching, createAuditSpy().audit);
+
+    await expect(service.enter(dto, 'staff-1')).rejects.toThrow('withdrawn attempt');
+    expect(db.insert).not.toHaveBeenCalled();
+  });
 
   it('rejects a mark above the component maximum', async () => {
     const { db } = createFakeDb({ selects: [[component]] });

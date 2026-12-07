@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ProgramsService } from './departments.service';
 import { AcademicYearsService, SemestersService } from './academic-calendar.service';
 import { EnrollmentsService } from './enrollments.service';
@@ -8,6 +8,7 @@ import {
   CreateSemesterDto,
   CreateProgramEnrollmentDto,
   CreateSemesterRegistrationDto,
+  SetSemesterStudyPeriodDto,
 } from './dto/academic-lifecycle.dto';
 import { JwtAuthGuard } from '../../platform/auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../../platform/auth/guards/permission.guard';
@@ -64,6 +65,13 @@ export class AcademicLifecycleController {
 
   // ── Program enrollments ───────────────────────────────────────────────
   @RequirePermission('academic.enrollment.manage')
+  @Get('academic/student-enrollment')
+  @Header('Cache-Control', 'no-store')
+  studentEnrollment(@Query('studentNumber') studentNumber: unknown) {
+    return this.enrollments.getStudentEnrollment(studentNumber);
+  }
+
+  @RequirePermission('academic.enrollment.manage')
   @Post('program-enrollments')
   createProgramEnrollment(@Body() dto: CreateProgramEnrollmentDto, @Req() req: any) {
     return this.enrollments.createProgramEnrollment(dto, req.user.userId);
@@ -74,6 +82,12 @@ export class AcademicLifecycleController {
   @Post('semester-registrations')
   createSemesterRegistration(@Body() dto: CreateSemesterRegistrationDto, @Req() req: any) {
     return this.enrollments.createSemesterRegistration(dto, req.user.userId);
+  }
+
+  @RequirePermission('academic.enrollment.manage')
+  @Post('semester-registrations/:id/study-period')
+  setSemesterStudyPeriod(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SetSemesterStudyPeriodDto, @Req() req: any) {
+    return this.enrollments.setSemesterStudyPeriod(id, dto, req.user.userId);
   }
 
   @RequirePermission('academic.enrollment.manage')

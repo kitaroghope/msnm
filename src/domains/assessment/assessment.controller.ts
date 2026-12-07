@@ -1,4 +1,8 @@
-import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { ExamTimetableService } from './exam-timetable.service';
+import { CreateExamSittingDto, CreateExamWindowDto } from './dto/exam-timetable.dto';
+import { DecideExamCandidateDto, PlaceExamCandidateDto, RequestExamCandidateDto } from './dto/exam-timetable.dto';
+import { ExamCandidatesService } from './exam-candidates.service';
 import { GradingRulesService } from './grading-rules.service';
 import { AssessmentComponentsService } from './assessment-components.service';
 import { MarksService } from './marks.service';
@@ -16,7 +20,73 @@ export class AssessmentController {
     private readonly components: AssessmentComponentsService,
     private readonly marks: MarksService,
     private readonly results: ResultsService,
+    private readonly exams: ExamTimetableService,
+    private readonly candidates: ExamCandidatesService,
   ) {}
+
+  @RequirePermission('assessment.manage')
+  @Get('exam-windows')
+  @Header('Cache-Control', 'no-store')
+  listExamWindows(@Query('semesterId', ParseUUIDPipe) semesterId: string) {
+    return this.exams.listWindows(semesterId);
+  }
+
+  @RequirePermission('assessment.manage')
+  @Post('exam-windows')
+  createExamWindow(@Body() dto: CreateExamWindowDto, @Req() req: any) {
+    return this.exams.createWindow(dto, req.user.userId);
+  }
+
+  @RequirePermission('assessment.manage')
+  @Get('exam-windows/:id/sittings')
+  @Header('Cache-Control', 'no-store')
+  listExamSittings(@Param('id', ParseUUIDPipe) id: string) {
+    return this.exams.listSittings(id);
+  }
+
+  @RequirePermission('assessment.manage')
+  @Post('exam-windows/:id/sittings')
+  createExamSitting(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateExamSittingDto, @Req() req: any) {
+    return this.exams.createSitting(id, dto, req.user.userId);
+  }
+
+  @RequirePermission('assessment.manage')
+  @Post('exam-windows/:id/publish')
+  publishExamWindow(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
+    return this.exams.publish(id, req.user.userId);
+  }
+
+  @RequirePermission('assessment.manage')
+  @Get('exam-candidates')
+  @Header('Cache-Control', 'no-store')
+  listPendingCandidates() {
+    return this.candidates.list();
+  }
+
+  @RequirePermission('assessment.manage')
+  @Get('exam-windows/:id/candidates')
+  @Header('Cache-Control', 'no-store')
+  listWindowCandidates(@Param('id', ParseUUIDPipe) id: string) {
+    return this.candidates.list(id);
+  }
+
+  @RequirePermission('assessment.manage')
+  @Post('exam-candidates')
+  requestCandidate(@Body() dto: RequestExamCandidateDto, @Req() req: any) {
+    return this.candidates.request(dto, req.user.userId);
+  }
+
+  @RequirePermission('assessment.manage')
+  @Post('exam-candidates/:id/decision')
+  decideCandidate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: DecideExamCandidateDto, @Req() req: any) {
+    return this.candidates.decide(id, dto, req.user.userId);
+  }
+
+  @RequirePermission('assessment.manage')
+  @Post('exam-candidates/:id/place')
+  placeCandidate(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PlaceExamCandidateDto, @Req() req: any) {
+    return this.candidates.place(id, dto, req.user.userId);
+  }
 
   // ── Grading rules ─────────────────────────────────────────────────────
   @RequirePermission('assessment.manage')

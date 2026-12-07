@@ -12,11 +12,17 @@ export interface CurriculumRequirementSummary {
   isMandatory: boolean;
 }
 
+export interface StudyPeriod {
+  studyYear: number;
+  studySemester: number;
+}
+
 export interface CourseUnitSummary {
   id: string;
   code: string;
   title: string;
   creditUnits: number;
+  parentCourseUnitId?: string | null;
   status: string;
 }
 
@@ -37,8 +43,9 @@ export interface PrerequisiteRule {
 
 export interface CurriculumContract {
   getCurrentCurriculumVersionId(studentId: string): Promise<string | null>;
-  getRequiredCourseUnits(curriculumVersionId: string): Promise<CurriculumRequirementSummary[]>;
+  getRequiredCourseUnits(curriculumVersionId: string, period?: StudyPeriod): Promise<CurriculumRequirementSummary[]>;
   getCourseUnitSummary(courseUnitId: string): Promise<CourseUnitSummary | null>;
+  listSharedCourseUnitIds(parentCourseUnitId: string): Promise<string[]>;
   /**
    * The prerequisite rules that apply to a unit. Teaching enforces them when a
    * student registers, so a student cannot attempt a unit whose prerequisites

@@ -79,6 +79,11 @@ Do not treat registration as disposable temporary data.
 ### 4. Attempts are historical academic truth
 Course attempts must remain intact even when students repeat, retake, withdraw, or improve grades.
 
+One course registration may anchor more than one attempt when an approved
+exam-only retake is linked to the original registration. Full course repeats
+still create a new registration. Attempt numbers remain unique per student and
+course unit.
+
 Architectural rule:
 Never overwrite a prior attempt merely because a later attempt exists.
 
@@ -135,6 +140,59 @@ A single course unit may involve:
 The model should allow this without forcing artificial duplication of the course catalog.
 
 ## Core Entity Definitions
+
+### Shared teaching and examination delivery
+
+Resolve a registered unit to its scheduling parent, or to itself when it has
+no parent. Create one offering for the shared class group and calendar
+semester against that scheduling identity. A parent's and its children's
+codes should lead to the same offering for that group. Separate sections may
+have their own offerings when the university runs separate classes.
+
+Attach the timetable, venue, teaching staff and combined roster to the shared
+offering. Run clash checks against the actual timetable slots, venues and
+staff assignments. Listing another programme's unit code for the same shared
+class adds no new slot. Two real sections still follow the normal clash
+rules.
+
+Keep the student's programme unit on their course registration, attempt and
+result. An add or drop updates that student's membership of the shared
+offering. When the examinations workflow supports shared delivery, create one
+exam sitting and one roster for the shared offering. Record each student's
+mark once and link it to their own attempt. A missed exam or retake remains
+an individual case tied to that student's registration or prior attempt.
+
+See [Examination timetable and repeat sittings](phase-5%20assessment%20and%20results.md#examination-timetable-and-repeat-sittings)
+for exam windows, candidate approval and scheduling.
+
+New shared offerings use the active parent course unit. Offering creation
+checks for existing active offerings under the parent or its child codes in
+the same semester and group. The staff Teaching workspace can create
+offerings and venues, assign lecturers, schedule slots, register eligible
+students, and print the timetable and class register. For a shared class,
+staff select the student's course code from their assigned curriculum.
+Existing offerings and student records retain their original codes.
+
+Staff record the student's study year and semester alongside their calendar
+semester registration. Standard class registration checks the student's assigned
+curriculum for that exact study period. Existing registrations with a blank
+study period can have it recorded once by enrollment staff. Historical records
+are preserved and study periods are assigned individually because the calendar
+semester does not determine progression for transfers, returning students, or
+repeats.
+
+Staff can request an add for an active offering in the student's calendar
+semester when the unit belongs to their assigned curriculum, including units
+planned for another study period. Staff can request a drop for an approved
+registration. Decisions use the shared approval queue, with a reason required
+for rejection. Successful adds enter the active roster and create an approved
+registration and attempt. Successful drops retain academic history, withdraw
+the attempt from GPA, and update the roster and course load used for future
+invoices. A drop cannot be approved once assessment activity exists. Issued
+invoices retain their original amounts.
+
+Student self-service, automated add/drop deadlines, fee adjustments for
+issued invoices, and shared exam sittings remain open.
 
 ## 1. CourseRegistration (Resolved)
 
@@ -550,17 +608,9 @@ Where offerings have limited capacity, institutions may need:
 This becomes important when registration demand exceeds offering capacity.
 
 ## 2. Add/Drop Period Tracking
-Some institutions need explicit recording of:
-
-- add period
-- drop period
-- late registration
-- withdrawal from a registered course
-
-Possible future objects:
-
-- `CourseRegistrationChange`
-- `CourseDropRecord`
+The current workflow records requests through `CourseRegistrationChange`.
+Calendar rules for add/drop deadlines, late registration and withdrawals
+remain optional.
 
 ## 3. Student Group or Cohort Timetabling
 If timetable management becomes more complex, the system may later need:
@@ -587,23 +637,10 @@ Some institutions may later require:
 These should be introduced only when real operational complexity requires them.
 
 ## 6. Add / Drop / Withdraw History
-Status fields on `CourseRegistration` may be sufficient initially, but some institutions later require explicit tracking of changes over time.
-
-Examples:
-
-- course added after initial registration
-- course dropped within allowed add/drop window
-- course withdrawn after deadline
-- administrator-forced registration amendment
-
-Possible future objects:
-
-- `CourseRegistrationChange`
-- `CourseDropRecord`
-- `CourseWithdrawalRecord`
-
-Reason this matters:
-This preserves operational history without collapsing everything into the latest registration status.
+Course adds and drops retain their change records and shared approval
+history. Dropped registrations and their withdrawn attempts remain available
+for audit. Late withdrawals and administrator-forced amendments remain
+separate future workflows.
 
 ## 7. Registration Overrides and Exception Approval
 Institutions often need controlled exceptions during registration.

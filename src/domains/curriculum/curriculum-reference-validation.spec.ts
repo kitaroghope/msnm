@@ -24,7 +24,7 @@ describe('Curriculum cross-domain reference validation', () => {
     ),
   } as any;
 
-  const version = { id: 'version-1', status: 'published' };
+  const version = { id: 'version-1', status: 'published', programId: 'program-1' };
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -65,5 +65,15 @@ describe('Curriculum cross-domain reference validation', () => {
         'staff-1',
       ),
     ).rejects.toThrow('published curriculum version');
+  });
+
+  it('refuses a published version from a different programme', async () => {
+    const { db } = createFakeDb({ selects: [[{ ...version, programId: 'program-2' }]] });
+    const spy = createAuditSpy();
+    const service = new StudentCurriculumAssignmentsService(db, spy.audit, identity, academicLifecycle);
+    await expect(service.assign({
+      studentId: 'student-1', programEnrollmentId: 'enroll-1', curriculumVersionId: 'version-1',
+    }, 'staff-1')).rejects.toThrow('Curriculum version must belong to the enrolled programme');
+    expect(db.insert).not.toHaveBeenCalled();
   });
 });

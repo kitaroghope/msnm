@@ -16,7 +16,9 @@ describe('AuthService.refresh', () => {
       select: jest.fn(() => ({ from: () => ({ where: () => ({ limit: selectLimitMock }) }) })),
       insert: jest.fn(() => ({ values: insertValuesMock })),
       update: jest.fn(() => ({ set: () => ({ where: updateWhereMock }) })),
+      execute: jest.fn().mockResolvedValue(undefined),
     };
+    db.transaction = jest.fn((fn) => fn(db));
 
     return { db, selectLimitMock, updateWhereMock, insertValuesMock };
   }
@@ -38,6 +40,7 @@ describe('AuthService.refresh', () => {
     };
     selectLimitMock
       .mockResolvedValueOnce([existingRecord]) // lookup by presented token hash
+      .mockResolvedValueOnce([existingRecord]) // re-read after family lock
       .mockResolvedValueOnce([{ id: 'token-2' }]); // lookup of the newly-issued token
 
     const auth = new AuthService(db, jwtMock, configMock);
@@ -58,7 +61,7 @@ describe('AuthService.refresh', () => {
       revoked: true, // already rotated once — presenting it again is a theft signal
       expiresAt: new Date(Date.now() + 1000 * 60 * 60),
     };
-    selectLimitMock.mockResolvedValueOnce([revokedRecord]);
+    selectLimitMock.mockResolvedValueOnce([revokedRecord]).mockResolvedValueOnce([revokedRecord]);
 
     const auth = new AuthService(db, jwtMock, configMock);
 
@@ -76,7 +79,7 @@ describe('AuthService.refresh', () => {
       revoked: false,
       expiresAt: new Date(Date.now() - 1000), // already expired
     };
-    selectLimitMock.mockResolvedValueOnce([expiredRecord]);
+    selectLimitMock.mockResolvedValueOnce([expiredRecord]).mockResolvedValueOnce([expiredRecord]);
 
     const auth = new AuthService(db, jwtMock, configMock);
 
@@ -92,5 +95,18 @@ describe('AuthService.refresh', () => {
     const auth = new AuthService(db, jwtMock, configMock);
 
     await expect(auth.refresh('unknown-token')).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('refuses rotation if the token was revoked while waiting for the family lock', async () => {
+    const { db, selectLimitMock } = buildDbMock();
+    const record = { id: 'token-1', userId: 'user-1', familyId: 'family-1', revoked: false,
+      expiresAt: new Date(Date.now() + 3600000) };
+    selectLimitMock.mockResolvedValueOnce([record]).mockResolvedValueOnce([{ ...record, revoked: true }]);
+    const auth = new AuthService(db, jwtMock, configMock);
+
+    await expect(auth.refresh('raw-refresh-token')).rejects.toThrow(UnauthorizedException);
+    expect(db.execute).toHaveBeenCalledTimes(1);
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.update).toHaveBeenCalledTimes(1);
   });
 });

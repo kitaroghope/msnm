@@ -316,6 +316,31 @@ Examples:
 ### Notes
 `CourseUnit` is catalog data. Delivery, teaching, and attempts belong to later phases.
 
+### Programme semester plans and shared course units
+
+- Programme and curriculum setup is available to signed-in staff initially.
+  Do not tie the workflow to the Head of Department position. Keep access
+  checks separate from the academic rules so a permission can narrow access
+  later without changing programme or curriculum records.
+- Place a course unit in a year and semester of a specific curriculum version.
+  Its planned study semester belongs to the curriculum, since the same unit
+  can be taught at different points in different programmes.
+- Model aliases for a shared class with a nullable `parent_course_unit_id`
+  that references `course_units.id`. A unit with no parent is a scheduling
+  parent or a standalone unit. A child points directly to a parent. Reject
+  self-links and links to another child.
+- Keep each programme's own unit code and title in its curriculum. A parent
+  can also be a programme unit where it is explicitly listed. The parent
+  groups units for shared teaching and exams. Credit recognition continues to
+  follow separate university rules.
+
+The catalogue now records each child’s parent, and draft curriculum versions
+can place units by study year and semester. Earlier requirement links without
+a period appear as unassigned. The registry can view and print the plan. The
+current workspace uses the existing curriculum and registrar permissions.
+Shared timetable and exam delivery belong to the Teaching and Assessment
+workflows.
+
 ## 6. Prerequisite
 
 ### Purpose

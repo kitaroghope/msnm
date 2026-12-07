@@ -18,6 +18,8 @@ export interface CourseAttemptSummary {
   courseOfferingId: string | null;
   attemptNumber: number;
   attemptStatus: string;
+  courseRegistrationId: string;
+  attemptType: string;
 }
 
 /**
@@ -33,9 +35,20 @@ export interface AttemptOutcomeInput {
 }
 
 export interface TeachingContract {
+  listBillableCourseUnits(semesterRegistrationId: string, studentId: string): Promise<{
+    courseUnitId: string;
+    creditUnits: number;
+  }[]>;
   getCourseOfferingSummary(courseOfferingId: string): Promise<CourseOfferingSummary | null>;
+  getExamVenue(venueId: string): Promise<{ id: string; name: string; capacity: number | null } | null>;
   getLatestAttempt(studentId: string, courseUnitId: string): Promise<CourseAttemptSummary | null>;
   getCourseAttemptSummary(courseAttemptId: string): Promise<CourseAttemptSummary | null>;
+  listStudentAttempts(studentId: string): Promise<Array<CourseAttemptSummary & { courseCode: string | null; courseTitle: string | null }>>;
+  isAttemptCompatibleWithOffering(courseAttemptId: string, courseOfferingId: string): Promise<boolean>;
+  createExamRetakeAttempt(priorAttemptId: string, actorId: string, tx: unknown): Promise<CourseAttemptSummary>;
+  assignExamAttemptOffering(courseAttemptId: string, courseOfferingId: string, actorId: string, tx: unknown): Promise<void>;
+  /** Pins assessment activity to the attempt in the same transaction as the first mark. */
+  startAttemptAssessment(courseAttemptId: string, tx: unknown): Promise<void>;
   /**
    * Records the outcome of an attempt. Called by Assessment when a result is
    * approved, so `attempt_status` reflects reality instead of staying

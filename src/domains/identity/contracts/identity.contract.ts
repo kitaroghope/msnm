@@ -21,6 +21,7 @@ export interface DepartmentSummary {
 
 export interface IdentityContract {
   getStudentSummary(studentId: string): Promise<StudentSummary | null>;
+  findStudentByNumber(studentNumber: string): Promise<StudentSummary | null>;
   /**
    * Departments are an Identity-owned object (Phase 1 ownership table), so
    * other domains that reference `department_id` validate it through here

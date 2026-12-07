@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, date, boolean, timestamp, integer, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, date, boolean, timestamp, integer, index, uniqueIndex, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 /**
@@ -93,6 +93,8 @@ export const semesterRegistrations = pgTable(
     studentId: uuid('student_id').notNull(), // Identity.students
     programEnrollmentId: uuid('program_enrollment_id').notNull().references(() => programEnrollments.id),
     semesterId: uuid('semester_id').notNull().references(() => semesters.id),
+    studyYear: integer('study_year'),
+    studySemester: integer('study_semester'),
     registrationDate: timestamp('registration_date', { withTimezone: true }).notNull().defaultNow(),
     status: varchar('status', { length: 30 }).notNull().default('draft'), // draft|pending_approval|approved|rejected|deferred|cancelled|completed
     approvalStatus: varchar('approval_status', { length: 20 }).notNull().default('pending'),
@@ -112,6 +114,10 @@ export const semesterRegistrations = pgTable(
   },
   (t) => ({
     studentSemesterIdx: index('semester_registrations_student_semester_idx').on(t.studentId, t.semesterId),
+    studyPeriodCheck: check('semester_registrations_study_period_check', sql`
+      (${t.studyYear} IS NULL AND ${t.studySemester} IS NULL)
+      OR (${t.studyYear} IS NOT NULL AND ${t.studySemester} IS NOT NULL
+        AND ${t.studyYear} > 0 AND ${t.studySemester} > 0)`),
     // The "at most one active registration" rule in Phase 2 is a read-then-write
     // check, which two concurrent requests both pass. Partial so a soft-deleted
     // registration does not permanently block re-registration.

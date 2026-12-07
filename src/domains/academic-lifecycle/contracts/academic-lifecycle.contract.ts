@@ -17,6 +17,8 @@ export interface SemesterRegistrationSummary {
   studentId: string;
   programEnrollmentId: string;
   semesterId: string;
+  studyYear: number | null;
+  studySemester: number | null;
   status: string;
 }
 
@@ -24,6 +26,8 @@ export interface SemesterSummary {
   id: string;
   code: string;
   status: string;
+  startDate: string;
+  endDate: string;
 }
 
 export interface ProgramEnrollmentSummary {
@@ -35,6 +39,10 @@ export interface ProgramEnrollmentSummary {
 }
 
 export interface AcademicLifecycleContract {
+  listAdmissionPrograms(): Promise<{ id: string; code: string; name: string }[]>;
+  getProgramSummary(id: string): Promise<{ id: string; code: string; name: string } | null>;
+  /** Checks and locks an active program for a caller's admission transaction. */
+  isProgramAvailableForAdmission(programId: string, tx: unknown): Promise<boolean>;
   /**
    * Used by domains that receive a program enrollment id from a client
    * (Curriculum assignment, Policy graduation decisions) so they can confirm
@@ -44,5 +52,10 @@ export interface AcademicLifecycleContract {
   isStudentActiveInSemester(studentId: string, semesterId: string): Promise<SemesterRegistrationStatus | null>;
   getCurrentProgramEnrollment(studentId: string): Promise<{ id: string; programId: string; status: string } | null>;
   getSemesterRegistrationSummary(id: string): Promise<SemesterRegistrationSummary | null>;
+  getSemesterFeeScope(registrationId: string): Promise<{
+    programId: string;
+    academicYearId: string;
+    studyLevel: string | null;
+  } | null>;
   getSemesterSummary(id: string): Promise<SemesterSummary | null>;
 }

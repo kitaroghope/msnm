@@ -47,7 +47,7 @@ export class DocumentsService {
     applicationId: string,
     file: UploadedFileLike | undefined,
     dto: UploadDocumentDto,
-    actorId: string,
+    actorId: string | null,
   ) {
     if (!file) throw new BadRequestException('No file was uploaded (expected multipart field "file")');
 
@@ -131,6 +131,9 @@ export class DocumentsService {
           action: 'admission.document.uploaded',
           targetType: 'document',
           targetId: row.id,
+          actorId,
+          actorType: actorId === null ? 'system' : 'user',
+          ...(actorId === null ? { actorLabel: 'Applicant portal' } : {}),
           newState: {
             applicationId,
             documentType: type.code,

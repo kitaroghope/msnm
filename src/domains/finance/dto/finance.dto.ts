@@ -1,5 +1,5 @@
-import { IsString, IsOptional, IsUUID, IsNumber, IsDateString, IsIn, Min } from 'class-validator';
-import { FEE_CATEGORIES, STUDY_LEVELS } from '../../../platform/common/vocabularies';
+import { ArrayNotEmpty, ArrayUnique, IsArray, IsString, IsOptional, IsUUID, IsNumber, IsDateString, IsIn, Min } from 'class-validator';
+import { FEE_CATEGORIES, FEE_PRICING_METHODS, STUDY_LEVELS } from '../../../platform/common/vocabularies';
 
 export class CreateFeeTypeDto {
   @IsString()
@@ -41,6 +41,17 @@ export class CreateFeeStructureDto {
   @Min(0)
   amount!: number;
 
+  @IsOptional()
+  @IsIn(FEE_PRICING_METHODS)
+  pricingMethod?: (typeof FEE_PRICING_METHODS)[number];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  eligibleCourseUnitIds?: string[];
+
   @IsDateString()
   effectiveStartDate!: string;
 
@@ -56,8 +67,16 @@ export class GenerateSemesterInvoiceDto {
   @IsUUID()
   semesterRegistrationId!: string;
 
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
   @IsUUID(undefined, { each: true })
-  feeTypeIds!: string[];
+  feeTypeIds?: string[];
+
+  @IsOptional()
+  @IsUUID()
+  flatOfferFeeStructureId?: string;
 }
 
 export class PostPaymentDto {

@@ -14,7 +14,11 @@ type Rows = any[];
 function resultSet(rows: Rows) {
   const promise = Promise.resolve(rows);
   const handle: any = {
-    limit: jest.fn(async (count: number) => rows.slice(0, count)),
+    limit: jest.fn((count: number) => {
+      const result = Promise.resolve(rows.slice(0, count)) as Promise<Rows> & { for: () => Promise<Rows> };
+      result.for = () => result;
+      return result;
+    }),
     orderBy: jest.fn(() => handle),
     then: (onFulfilled: any, onRejected: any) => promise.then(onFulfilled, onRejected),
     catch: (onRejected: any) => promise.catch(onRejected),
@@ -40,6 +44,7 @@ export function createFakeDb(config: FakeDbConfig = {}) {
   const take = (queue: Rows[]) => (queue.length > 0 ? queue.shift()! : []);
 
   const db: any = {
+    execute: jest.fn(async () => ({ rows: [] })),
     select: jest.fn(() => ({
       from: jest.fn(() => {
         // Drizzle chains differ: `select().from(t)` awaits the rows directly,
@@ -51,6 +56,7 @@ export function createFakeDb(config: FakeDbConfig = {}) {
           where: jest.fn(() => resultSet(get())),
           orderBy: jest.fn(() => resultSet(get())),
           innerJoin: jest.fn(() => awaited),
+          leftJoin: jest.fn(() => awaited),
           then: (onFulfilled: any, onRejected: any) => Promise.resolve(get()).then(onFulfilled, onRejected),
           catch: (onRejected: any) => Promise.resolve(get()).catch(onRejected),
           finally: (onFinally: any) => Promise.resolve(get()).finally(onFinally),

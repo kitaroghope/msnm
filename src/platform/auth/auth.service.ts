@@ -1,7 +1,7 @@
 import { Injectable, Inject, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql } from 'drizzle-orm';
 import { randomUUID, createHash } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { DRIZZLE } from '../database/database.module';
@@ -48,12 +48,12 @@ export class AuthService {
     return this.issueFromFamily(userId, familyId, deviceLabel);
   }
 
-  private async issueFromFamily(userId: string, familyId: string, deviceLabel?: string) {
+  private async issueFromFamily(userId: string, familyId: string, deviceLabel?: string, db: Db = this.db) {
     const refreshTtlDays = Number(this.config.get('JWT_REFRESH_TTL_DAYS') ?? 30);
     const rawRefreshToken = randomUUID() + randomUUID();
     const expiresAt = new Date(Date.now() + refreshTtlDays * 24 * 60 * 60 * 1000);
 
-    await this.db.insert(schema.refreshTokens).values({
+    await db.insert(schema.refreshTokens).values({
       userId,
       familyId,
       tokenHash: hashToken(rawRefreshToken),
@@ -75,33 +75,35 @@ export class AuthService {
    */
   async refresh(rawRefreshToken: string) {
     const tokenHash = hashToken(rawRefreshToken);
-    const [record] = await this.db
-      .select()
-      .from(schema.refreshTokens)
-      .where(eq(schema.refreshTokens.tokenHash, tokenHash))
-      .limit(1);
+    const result = await this.db.transaction(async (tx) => {
+      const [initial] = await tx.select().from(schema.refreshTokens)
+        .where(eq(schema.refreshTokens.tokenHash, tokenHash)).limit(1);
 
-    if (!record) throw new UnauthorizedException('Invalid refresh token');
+      if (!initial) return { error: 'Invalid refresh token' } as const;
 
-    if (record.revoked || record.expiresAt < new Date()) {
-      await this.revokeFamily(record.familyId);
-      throw new UnauthorizedException('Refresh token reuse detected — session revoked');
-    }
+      // Serialize all rotations and reuse checks in this family, including
+      // requests presenting different generations of the same token chain.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${initial.familyId}, 0))`);
+      const [record] = await tx.select().from(schema.refreshTokens)
+        .where(eq(schema.refreshTokens.tokenHash, tokenHash)).limit(1);
 
-    const pair = await this.issueFromFamily(record.userId, record.familyId);
+      if (record.revoked || record.expiresAt < new Date()) {
+        await tx.update(schema.refreshTokens).set({ revoked: true })
+          .where(eq(schema.refreshTokens.familyId, record.familyId));
+        // Return, rather than throw, so family revocation commits.
+        return { error: 'Refresh token reuse detected — session revoked' } as const;
+      }
 
-    const [newest] = await this.db
-      .select()
-      .from(schema.refreshTokens)
-      .where(eq(schema.refreshTokens.tokenHash, hashToken(pair.refreshToken)))
-      .limit(1);
+      const pair = await this.issueFromFamily(record.userId, record.familyId, undefined, tx);
+      const [newest] = await tx.select().from(schema.refreshTokens)
+        .where(eq(schema.refreshTokens.tokenHash, hashToken(pair.refreshToken))).limit(1);
+      await tx.update(schema.refreshTokens).set({ revoked: true, replacedByTokenId: newest?.id })
+        .where(eq(schema.refreshTokens.id, record.id));
 
-    await this.db
-      .update(schema.refreshTokens)
-      .set({ revoked: true, replacedByTokenId: newest?.id })
-      .where(eq(schema.refreshTokens.id, record.id));
-
-    return pair;
+      return { pair } as const;
+    });
+    if ('error' in result) throw new UnauthorizedException(result.error);
+    return result.pair;
   }
 
   async revokeFamily(familyId: string) {

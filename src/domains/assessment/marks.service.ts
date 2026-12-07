@@ -30,6 +30,7 @@ export class MarksService {
   async enter(dto: EnterMarkDto, enteredBy: string) {
     const attempt = await this.teaching.getCourseAttemptSummary(dto.courseAttemptId);
     if (!attempt) throw new NotFoundException('Course attempt not found');
+    if (attempt.attemptStatus === 'withdrawn') throw new BadRequestException('Marks cannot be entered for a withdrawn attempt');
 
     const [component] = await this.db
       .select()
@@ -73,6 +74,7 @@ export class MarksService {
     }
 
     return this.db.transaction(async (tx) => {
+      await this.teaching.startAttemptAssessment(dto.courseAttemptId, tx);
       const [row] = await tx
         .insert(schema.marks)
         .values({

@@ -32,6 +32,7 @@ export interface ApprovalDecisionInput {
   decision: ApprovalDecision;
   decidedBy: string;
   decisionReason?: string | null;
+  requirePending?: boolean;
 }
 
 export interface ApprovalContract {
@@ -40,12 +41,12 @@ export interface ApprovalContract {
    * (targetType, targetId, action): asking twice returns the same pending
    * request rather than creating a second one.
    */
-  request(input: ApprovalRequestInput): Promise<ApprovalRecord>;
+  request(input: ApprovalRequestInput, tx?: unknown): Promise<ApprovalRecord>;
   /**
    * Decides the pending request for a governed object. Creates the request
    * implicitly if none is pending, so a single-step approval flow still
    * produces a complete record.
    */
-  decide(input: ApprovalDecisionInput): Promise<ApprovalRecord>;
+  decide(input: ApprovalDecisionInput, tx?: unknown): Promise<ApprovalRecord>;
   listPending(targetType?: string): Promise<ApprovalRecord[]>;
 }

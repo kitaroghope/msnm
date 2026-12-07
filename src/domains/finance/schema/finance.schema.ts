@@ -1,10 +1,11 @@
-import { pgTable, uuid, varchar, integer, real, timestamp, date, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, integer, real, timestamp, date, index, check } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { FEE_PRICING_METHODS } from '../../../platform/common/vocabularies';
 
 /**
  * Finance and Billing domain (Phase 6) — owns charge, invoicing, payment,
- * and settlement. Per Phase 1's dependency matrix, Finance may depend only
- * on Academic Lifecycle and Identity — references studentId/programId/
- * semesterId by id only, validated through ACADEMIC_LIFECYCLE_CONTRACT.
+ * and settlement. Academic Lifecycle, Identity and Teaching supply billing
+ * context through their contracts.
  *
  * This models student billing/receivables, not a full accounting ledger
  * (no chart of accounts, journal entries, or GL posting) — per Phase 6's
@@ -35,6 +36,9 @@ export const feeStructures = pgTable(
     studyLevel: varchar('study_level', { length: 40 }),
     currencyCode: varchar('currency_code', { length: 3 }).notNull().default('UGX'),
     amount: real('amount').notNull(),
+    pricingMethod: varchar('pricing_method', { length: 30, enum: FEE_PRICING_METHODS })
+      .notNull().default('fixed_amount'),
+    eligibleCourseUnitIds: uuid('eligible_course_unit_ids').array(),
     effectiveStartDate: date('effective_start_date').notNull(),
     effectiveEndDate: date('effective_end_date'),
     status: varchar('status', { length: 20 }).notNull().default('active'),
@@ -46,6 +50,11 @@ export const feeStructures = pgTable(
   },
   (t) => ({
     feeTypeIdx: index('fee_structures_fee_type_idx').on(t.feeTypeId),
+    pricingMethodCheck: check('fee_structures_pricing_method_check',
+      sql`${t.pricingMethod} IN ('fixed_amount', 'per_credit', 'computer_fee', 'flat_offer')`),
+    eligibleUnitsCheck: check('fee_structures_eligible_units_check',
+      sql`(${t.pricingMethod} = 'computer_fee' AND coalesce(cardinality(${t.eligibleCourseUnitIds}), 0) > 0)
+        OR (${t.pricingMethod} <> 'computer_fee' AND ${t.eligibleCourseUnitIds} IS NULL)`),
   }),
 );
 

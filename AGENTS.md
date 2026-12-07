@@ -142,6 +142,20 @@ implementation/              phase plans and the execution roadmap
 - Keep migrations reviewable; custom SQL (triggers, backfills) is appended to the
   generated file before the journal entry is committed.
 
+## UI and printable reuse
+
+- Use the design references in `Mulago Nursing School Proposal Images/` as the
+  source for layout and visual patterns. Check the existing UI first.
+- Build new screens by composing existing components from `public/ui.js`
+  and styles from `public/ui.css`. Keep feature data, wording, and actions in
+  the page code. Do not create page-specific copies of shared UI or styles.
+- Use the existing `printRecord` layout from `public/ui.js` and
+  `public/print.css` for new printable records. Supply the title, fields, and
+  footer as data. Follow the proposal reference and preserve any required
+  issuance rules for official documents.
+- If a design cannot be assembled from the available components or printable
+  layouts, identify the missing piece and get agreement before adding it.
+
 ## Decisions recorded in the phase docs
 
 The phase documents in `implementation/` are the specification. Where the

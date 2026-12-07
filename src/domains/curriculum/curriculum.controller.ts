@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { CourseUnitsService } from './course-units.service';
 import { CurriculaService, CurriculumVersionsService } from './curricula.service';
 import { RequirementsService } from './requirements.service';
@@ -64,6 +64,12 @@ export class CurriculumController {
   }
 
   @RequirePermission('curriculum.manage')
+  @Get('curriculum-versions/:id/study-plan')
+  getStudyPlan(@Param('id', ParseUUIDPipe) id: string) {
+    return this.requirements.getStudyPlan(id);
+  }
+
+  @RequirePermission('curriculum.manage')
   @Post('curriculum-versions')
   createVersion(@Body() dto: CreateCurriculumVersionDto, @Req() req: any) {
     return this.versions.create(dto, req.user.userId);
@@ -71,7 +77,7 @@ export class CurriculumController {
 
   @RequirePermission('curriculum.manage')
   @Post('curriculum-versions/:id/publish')
-  publishVersion(@Param('id') id: string, @Req() req: any) {
+  publishVersion(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) {
     return this.versions.publish(id, req.user.userId);
   }
 
@@ -91,7 +97,7 @@ export class CurriculumController {
   // ── Curriculum requirements ──────────────────────────────────────────
   @RequirePermission('curriculum.manage')
   @Get('curriculum-requirements')
-  listRequirements(@Query('curriculumVersionId') curriculumVersionId: string) {
+  listRequirements(@Query('curriculumVersionId', ParseUUIDPipe) curriculumVersionId: string) {
     return this.requirements.listRequirements(curriculumVersionId);
   }
 
@@ -103,8 +109,8 @@ export class CurriculumController {
 
   @RequirePermission('curriculum.manage')
   @Post('curriculum-requirement-units')
-  addRequirementUnit(@Body() dto: AddCurriculumRequirementUnitDto) {
-    return this.requirements.addRequirementUnit(dto);
+  addRequirementUnit(@Body() dto: AddCurriculumRequirementUnitDto, @Req() req: any) {
+    return this.requirements.addRequirementUnit(dto, req.user.userId);
   }
 
   // ── Prerequisites ────────────────────────────────────────────────────
@@ -127,6 +133,12 @@ export class CurriculumController {
   }
 
   // ── Student curriculum assignment ────────────────────────────────────
+  @RequirePermission('curriculum.assign')
+  @Get('program-enrollments/:id/curriculum-assignments')
+  listAssignments(@Param('id', ParseUUIDPipe) enrollmentId: string) {
+    return this.assignments.listForEnrollment(enrollmentId);
+  }
+
   @RequirePermission('curriculum.assign')
   @Post('student-curriculum-assignments')
   assignStudent(@Body() dto: AssignStudentCurriculumDto, @Req() req: any) {
